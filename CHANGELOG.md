@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **The API's Spanish never goes inside the CLI's English sentence.** An error used to read
+  `The API rejected the key (401 on GET /api/v1/me): Falta la API key o no es válida.`; now the CLI's sentence
+  ends on its own and the API's `message` follows quoted on its own line (`The API said: "…"`), and in
+  `api_message` with `--json` (`message` keeps only the CLI's text).
+- **`funnelchat api <function> --help`:** the spec's description of each option goes on a line of its own, as the
+  fields of the body already did. Confirming what cannot be undone names the function and its route; the summary
+  of the spec goes on its own line.
+
 ## 0.7.0
 
 The spec of the developer portal at `5c9ed62` (`v0.7.0-54-g5c9ed62`, sha256 `b98c53bd…`), of 27-11-2026: 260

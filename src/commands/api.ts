@@ -250,14 +250,15 @@ async function confirm(ctx: Context, op: OperationInfo, path: Record<string, str
   const target = `${op.method} ${interpolatePath(op.path, path)}`;
   const why = WHY[reason];
   if (!ctx.io.stdin.isTTY) {
-    throw new CliError(`${op.name} (${op.summary ?? target}) ${why}: it needs a confirmation, and there is no terminal to give it.`, {
+    throw new CliError(`${op.name} (${target}) ${why}: it needs a confirmation, and there is no terminal to give it.`, {
       exitCode: ExitCode.USAGE,
       code: 'confirmation_required',
       hint: `Nothing was sent. If you are sure, run it again with --yes (${target}).`,
       details: { function: op.name, route: target },
     });
   }
-  const answer = await promptLine(ctx.io.stdin, ctx.io.stderr, `${op.summary ?? op.name}: ${target}\nIt ${why}. Type "yes" to go ahead: `, ctx.io.signal);
+  // The summary is the spec's, in Spanish: alone on its line, before the CLI's question.
+  const answer = await promptLine(ctx.io.stdin, ctx.io.stderr, `${op.summary ? `${op.summary}\n` : ''}${op.name}: ${target}\nIt ${why}. Type "yes" to go ahead: `, ctx.io.signal);
   if (!['yes', 'y'].includes(answer.trim().toLowerCase())) {
     throw new CliError('Not confirmed: nothing was sent.', { exitCode: ExitCode.USAGE, code: 'not_confirmed' });
   }
@@ -410,7 +411,8 @@ function paramHelp(param: ParamInfo): string {
   if (param.required) parts.push('required');
   if (isArray(param)) parts.push('repeat it for several');
   if (param.enum?.length) parts.push(`one of: ${param.enum.join(', ')}`);
-  return `${parts.join('; ')}.${param.description ? ` ${param.description}` : ''}`;
+  // The description is the spec's, in Spanish: on a line of its own, not inside the CLI's English one.
+  return `${parts.join('; ')}.${param.description ? `\n${param.description}` : ''}`;
 }
 
 /** What `funnelchat api <function> --help` says after the options. */
