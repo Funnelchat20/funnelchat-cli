@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { asksConfirmation, confirmationReason } from '../src/commands/api.js';
+import { asksConfirmation, confirmationReason, SENDS_WHATSAPP } from '../src/commands/api.js';
 import { operations, type OperationInfo } from '../src/generated/operations.js';
 import { cli, fakeFetch, oid, requestIdOf, tempDir } from './helpers.js';
 
@@ -56,18 +56,18 @@ describe('funnelchat api', () => {
     const { fetch, calls } = fakeFetch(() => (fail ? { status: 500, body: { message: 'Error interno' } } : { status: 201, body: { data: { id: 99 } } }));
     const cwd = tempDir();
     const fields = ['--field', `device_id=${oid('dev', 3)}`, '--field', 'phone=5491122334455', '--field', 'text=Hola', '--field', `mentions=${oid('usr', 7)}`, '--field', `mentions=${oid('usr', 8)}`];
-    const sent = await cli(['api', 'message.sendMessage', ...fields], { fetch, cwd });
+    const sent = await cli(['api', 'message.sendMessage', '--yes', ...fields], { fetch, cwd });
     expect(sent.code, sent.stderr).toBe(0);
     expect(JSON.parse(sent.stdout)).toEqual({ data: { id: 99 } });
     expect(calls[0]).toMatchObject({ method: 'POST', path: '/api/v1/message/send-message', body: { device_id: oid('dev', 3), phone: '5491122334455', text: 'Hola', mentions: [oid('usr', 7), oid('usr', 8)] } });
 
     writeFileSync(join(cwd, 'body.json'), JSON.stringify({ device_id: oid('dev', 3), phone: '5491122334455', text: 'Hola' }));
-    const fromFile = await cli(['api', 'message.sendMessage', '--body', '@body.json', '--field', 'text=Chau'], { fetch, cwd });
+    const fromFile = await cli(['api', 'message.sendMessage', '--yes', '--body', '@body.json', '--field', 'text=Chau'], { fetch, cwd });
     expect(fromFile.code, fromFile.stderr).toBe(0);
     expect(calls[1]?.body).toEqual({ device_id: oid('dev', 3), phone: '5491122334455', text: 'Chau' });
 
     fail = true;
-    const failed = await cli(['api', 'message.sendMessage', ...fields], { fetch, cwd });
+    const failed = await cli(['api', 'message.sendMessage', '--yes', ...fields], { fetch, cwd });
     expect(failed.code).toBe(6);
     expect(calls).toHaveLength(3);
     expect(failed.stderr).toContain('Funnelchat may have received it');
@@ -115,6 +115,65 @@ describe('funnelchat api', () => {
     const yes = await cli(['api', 'contact.destroy', '--field', 'all=true', '--yes'], { fetch, cwd });
     expect(yes.code, yes.stderr).toBe(0);
     expect(calls.map((c) => [c.method, c.path, c.body])).toEqual([['POST', '/api/v1/contacts/delete', { all: true }]]);
+  });
+
+  it('what sends a WhatsApp message asks too (Funnelchat#6242): without a terminal and without --yes nothing is sent', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ status: 200, body: { message: { id: oid('msg', 1), status: 'queued' } } }));
+    const cwd = tempDir();
+    const sends = [...SENDS_WHATSAPP].map((name) => operations.find((o) => o.name === name));
+    // Every name is a function of the spec this CLI carries: one it renames or drops fails here, not in silence.
+    expect(sends.map((o) => o?.name)).toEqual([...SENDS_WHATSAPP]);
+    for (const name of ['message.sendMessage', 'messageTemplate.send', 'apiGroupAction.sendMessage', 'contactCard.store', 'conversation.sendMessage', 'forwardMessage.store', 'whatsappFormSend.store', 'scheduledMessage.store']) {
+      expect(SENDS_WHATSAPP.has(name), name).toBe(true);
+    }
+
+    const listed = JSON.parse((await cli(['--json', 'api', 'list'], { fetch, cwd })).stdout) as { functions: { name: string; destructive: boolean | null; asks_confirmation: boolean }[] };
+    for (const op of sends) {
+      const args = ['api', op!.name, ...op!.params.filter((p) => p.in === 'path').flatMap((p) => [`--${p.option}`, 'x1'])];
+      const refused = await cli(['--json', ...args], { fetch, cwd, stdin: '' });
+      expect(refused.code, `${op!.name}: ${refused.stderr}`).toBe(2);
+      expect(JSON.parse(refused.stderr)).toMatchObject({ error: { code: 'confirmation_required', exit_code: 2, function: op!.name } });
+      // The spec still says false; only whether it asks changes.
+      expect(listed.functions.find((f) => f.name === op!.name)).toMatchObject({ destructive: op!.destructive, asks_confirmation: true });
+      expect(confirmationReason(op!)).toBe('sends');
+    }
+    expect(calls).toEqual([]);
+
+    const args = ['api', 'message.sendMessage', '--field', `device_id=${oid('dev', 3)}`, '--field', 'phone=5491122334455', '--field', 'text=Hola'];
+    const human = await cli(args, { fetch, cwd });
+    expect(human.stderr).toContain('message.sendMessage (Mandar un mensaje) sends a WhatsApp message, which cannot be taken back once it goes out');
+    expect(human.stderr).toContain('run it again with --yes (POST /api/v1/message/send-message)');
+    const declined = await cli(args, { fetch, cwd, tty: true, stdin: 'no\n' });
+    expect(declined.code).toBe(2);
+    expect(declined.stderr).toContain('Not confirmed: nothing was sent.');
+    expect(calls).toEqual([]);
+
+    const confirmed = await cli(args, { fetch, cwd, tty: true, stdin: 'yes\n' });
+    expect(confirmed.code, confirmed.stderr).toBe(0);
+    expect(confirmed.stderr).toContain('POST /api/v1/message/send-message\nIt sends a WhatsApp message, which cannot be taken back once it goes out. Type "yes" to go ahead:');
+    const yes = await cli([...args, '--yes'], { fetch, cwd });
+    expect(yes.code, yes.stderr).toBe(0);
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/message/send-message', 'POST /api/v1/message/send-message']);
+
+    const help = await cli(['api', 'message.sendMessage', '--help'], { fetch, cwd });
+    expect(help.stdout).toContain('It sends a WhatsApp message, which cannot be taken back once it goes out: it asks for confirmation first, and without a terminal it needs --yes.');
+  });
+
+  it('what does not send a message, or only reads, keeps not asking', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ status: 200, body: {} }));
+    const cwd = tempDir();
+    for (const name of ['message.markMessageRead', 'message.typingIndicator', 'messageReaction.update', 'contact.addTags', 'scheduledMessage.index', 'scheduledMessage.show', 'campaign.store']) {
+      const op = operations.find((o) => o.name === name);
+      expect(op, name).toBeDefined();
+      expect(asksConfirmation(op!), name).toBe(false);
+    }
+    const read = await cli(['api', 'scheduledMessage.show', '--scheduledMessage', 'x1'], { fetch, cwd, stdin: '' });
+    expect(read.code, read.stderr).toBe(0);
+    const write = await cli(['api', 'message.markMessageRead', '--contact', oid('ctc', 1), '--message', oid('msg', 1)], { fetch, cwd, stdin: '' });
+    expect(write.code, write.stderr).toBe(0);
+    expect(calls.map((c) => c.method)).toEqual(['GET', 'POST']);
+    // Deleting a scheduled message still asks because the spec marks it, not because it is a send.
+    expect(confirmationReason(operations.find((o) => o.name === 'scheduledMessage.destroy')!)).toBe('destructive');
   });
 
   it('the safety net: a name that deletes or cancels, and a body with all=true, ask even if the spec does not mark them', () => {

@@ -99,7 +99,7 @@ describe('first use', () => {
       });
 
     const { fetch, calls } = hooks().fetch();
-    const result = await cli(['send', '+54 9 11 2233-4455', 'Hello', 'from', 'Funnelchat'], { fetch, cwd: tempDir() });
+    const result = await cli(['send', '+54 9 11 2233-4455', 'Hello', 'from', 'Funnelchat', '--yes'], { fetch, cwd: tempDir() });
     expect(result.code, result.stderr).toBe(0);
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ device_id: oid('dev', 4), phone: '5491122334455', text: 'Hello from Funnelchat' });
     expect(result.stderr).toMatch(/queued[\s\S]*sent\s+after 1 s[\s\S]*delivered\s+after 2 s[\s\S]*read\s+after 5 s/);
@@ -108,13 +108,51 @@ describe('first use', () => {
     expect(result.sleeps.filter((ms) => ms >= 1000)).toEqual([1000, 1000, 1000, 2000]);
 
     const windowClosed = hooks({ status: 422, body: { error: 'window_closed', message: 'Ventana cerrada.' } }).fetch();
-    const rejected = await cli(['--json', 'send', '5491122334455', 'Hi'], { fetch: windowClosed.fetch, cwd: tempDir() });
+    const rejected = await cli(['--json', 'send', '5491122334455', 'Hi', '-y'], { fetch: windowClosed.fetch, cwd: tempDir() });
     expect(rejected.code).toBe(6);
     expect(windowClosed.calls.filter((c) => c.method === 'POST')).toHaveLength(1);
     const error = JSON.parse(rejected.stderr).error;
     expect(error).toMatchObject({ code: 'window_closed', status: 422, exit_code: 6 });
     expect(error.message).toContain('within 24 hours');
     expect(error.hint).toContain('Nothing was sent.');
+  });
+
+  it('send asks before sending (Funnelchat#6242): without a terminal it needs --yes; in a terminal only yes sends', async () => {
+    const account = new FakeAccount().hook((request) => {
+      if (request.path === '/api/v1/devices') return { body: [{ id: oid('dev', 4), alias: 'QR', number: '5491100000002', provider: 1, connected: 1 }] };
+      if (request.method === 'POST' && request.path === '/api/v1/message/send-message') {
+        return { body: { message: { id: oid('msg', 9001), contact_id: oid('ctc', 2001), status: 'queued', error: null } } };
+      }
+      return undefined;
+    });
+    const { fetch, calls } = account.fetch();
+    const posts = () => calls.filter((c) => c.method !== 'GET');
+
+    const script = await cli(['--json', 'send', '5491122334455', "¡Hola, it's me!", '--timeout', '0'], { fetch, cwd: tempDir() });
+    expect(script.code).toBe(2);
+    const error = JSON.parse(script.stderr).error;
+    expect(error).toMatchObject({ code: 'confirmation_required', exit_code: 2, device_id: oid('dev', 4), phone: '5491122334455' });
+    expect(error.hint).toContain(`Nothing was sent. If you are sure, run it again with --yes: funnelchat send 5491122334455 '¡Hola, it'\\''s me!' --device ${oid('dev', 4)} --timeout 0 --yes`);
+    // An empty standard input that is not a terminal is not a yes either.
+    const piped = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), stdin: 'yes\n' });
+    expect(piped.code).toBe(2);
+    expect(piped.stderr).toContain('Sending to 5491122334455 from QR (5491100000002) cannot be taken back: it needs a confirmation, and there is no terminal to give it.');
+    for (const answer of ['no\n', '\n', '']) {
+      const declined = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), tty: true, stdin: answer });
+      expect(declined.code, JSON.stringify(answer)).toBe(2);
+      expect(declined.stderr).toContain('Not confirmed: nothing was sent.');
+    }
+    expect(posts()).toEqual([]);
+
+    const confirmed = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), tty: true, stdin: 'yes\n' });
+    expect(confirmed.code, confirmed.stderr).toBe(0);
+    expect(confirmed.stderr).toContain('Send to 5491122334455 from QR (5491100000002): Hola\nIt goes out by WhatsApp and cannot be taken back. Type "yes" to go ahead:');
+    const yes = await cli(['send', '5491122334455', 'Hola', '--timeout', '0', '--yes'], { fetch, cwd: tempDir() });
+    expect(yes.code, yes.stderr).toBe(0);
+    expect(posts().map((c) => c.body)).toEqual([
+      { device_id: oid('dev', 4), phone: '5491122334455', text: 'Hola' },
+      { device_id: oid('dev', 4), phone: '5491122334455', text: 'Hola' },
+    ]);
   });
 
   it('send without --device and several numbers connected sends nothing, and lists their ids', async () => {

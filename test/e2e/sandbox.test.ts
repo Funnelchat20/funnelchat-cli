@@ -185,7 +185,7 @@ describe.skipIf(!SANDBOX_URL && !SANDBOX_DIR)('end to end against funnelchat-san
     expect(await contactsTotal()).toBe(before);
   });
 
-  it('send without --device lists both numbers and sends nothing; with --device it is read', async () => {
+  it('send without --device lists both numbers and sends nothing; with --device it asks for --yes, and then it is read', async () => {
     const cwd = tempDir();
     const phone = '5491100000000';
     const refused = await cli(['--json', 'send', phone, '¡Hola!'], { fetch: localFetch, cwd, env: env() });
@@ -194,9 +194,14 @@ describe.skipIf(!SANDBOX_URL && !SANDBOX_DIR)('end to end against funnelchat-san
     expect(error.code).toBe('device_required');
     expect(error.numbers.map((n: { id: string }) => n.id).sort()).toEqual([officialId, qrId].sort());
 
+    // Without a terminal and without --yes it is not sent (Funnelchat#6242).
+    const unconfirmed = await cli(['--json', 'send', phone, '¡Hola!', '--device', qrId], { fetch: localFetch, cwd, env: env() });
+    expect(unconfirmed.code).toBe(2);
+    expect(JSON.parse(unconfirmed.stderr).error).toMatchObject({ code: 'confirmation_required', device_id: qrId, phone });
+
     // The sandbox moves the status on in real time: the waits between two reads are real here too.
     const realSleep = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
-    const sent = await cli(['--json', 'send', phone, '¡Hola!', '--device', qrId, '--timeout', '30'], { fetch: localFetch, cwd, env: env(), sleep: realSleep });
+    const sent = await cli(['--json', 'send', phone, '¡Hola!', '--device', qrId, '--timeout', '30', '--yes'], { fetch: localFetch, cwd, env: env(), sleep: realSleep });
     expect(sent.code, sent.stderr).toBe(0);
     expect(JSON.parse(sent.stdout)).toMatchObject({ device_id: qrId, phone, outcome: 'read' });
   });
