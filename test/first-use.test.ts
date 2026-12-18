@@ -132,7 +132,8 @@ describe('first use', () => {
     expect(script.code).toBe(2);
     const error = JSON.parse(script.stderr).error;
     expect(error).toMatchObject({ code: 'confirmation_required', exit_code: 2, device_id: oid('dev', 4), phone: '5491122334455' });
-    expect(error.hint).toContain(`Nothing was sent. If you are sure, run it again with --yes: funnelchat send 5491122334455 '¡Hola, it'\\''s me!' --device ${oid('dev', 4)} --timeout 0 --yes`);
+    expect(error.hint).toContain('run the same command with --yes before the phone and message');
+    expect(error.hint).not.toContain('¡Hola');
     // An empty standard input that is not a terminal is not a yes either.
     const piped = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), stdin: 'yes\n' });
     expect(piped.code).toBe(2);
@@ -152,6 +153,22 @@ describe('first use', () => {
     expect(posts().map((c) => c.body)).toEqual([
       { device_id: oid('dev', 4), phone: '5491122334455', text: 'Hola' },
       { device_id: oid('dev', 4), phone: '5491122334455', text: 'Hola' },
+    ]);
+  });
+
+  it('send displays control characters without changing the message it sends after confirmation', async () => {
+    const device = oid('dev', 4);
+    const { fetch, calls } = new FakeAccount().hook((request) => {
+      if (request.path === '/api/v1/devices') return { body: [{ id: device, alias: 'QR\u000dLab', connected: 1 }] };
+      if (request.method === 'POST') return { body: { message: { id: oid('msg', 1), status: 'queued' } } };
+      return undefined;
+    }).fetch();
+    const message = 'Hola\nMundo';
+    const result = await cli(['send', '12025550199', '--timeout', '0', '--', message], { fetch, cwd: tempDir(), tty: true, stdin: 'yes\n' });
+    expect(result.code, result.stderr).toBe(0);
+    expect(result.stderr).toContain('from QR\\u000dLab: Hola\\u000aMundo\nIt goes out by WhatsApp');
+    expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
+      { device_id: device, phone: '12025550199', text: message },
     ]);
   });
 

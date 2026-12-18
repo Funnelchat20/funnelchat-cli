@@ -64,8 +64,8 @@ export async function send(ctx: Context, phoneArg: string, words: string[], flag
   if (text.trim() === '') throw usageError('The message has no text.');
   const timeout = flags.timeout === undefined ? SEND_TIMEOUT_SECONDS : seconds(flags.timeout, '--timeout');
   const picked = await pickDevice(ctx, flags.device, { qrOnly: false, retry: (id) => `funnelchat send ${phone} ${shellQuote(text)} --device ${id}` });
-  const from = picked.device ? deviceLabel(picked.device) : `number ${picked.id}`;
-  if (flags.yes !== true) await confirmSend(ctx, { phone, text, deviceId: picked.id, from, timeout: flags.timeout });
+  const from = previewText(picked.device ? deviceLabel(picked.device) : `number ${picked.id}`);
+  if (flags.yes !== true) await confirmSend(ctx, { phone, text, deviceId: picked.id, from });
   const client = ctx.client();
 
   ctx.out.progress(`Sending to ${phone} from ${from}…`);
@@ -143,19 +143,26 @@ export async function send(ctx: Context, phoneArg: string, words: string[], flag
 }
 
 /** Asks before the send: in a terminal, to type yes; without one (a script, an agent), it needs --yes. */
-async function confirmSend(ctx: Context, send: { phone: string; text: string; deviceId: string; from: string; timeout: string | undefined }): Promise<void> {
+async function confirmSend(ctx: Context, send: { phone: string; text: string; deviceId: string; from: string }): Promise<void> {
   if (!ctx.io.stdin.isTTY) {
     throw new CliError(`Sending to ${send.phone} from ${send.from} cannot be taken back: it needs a confirmation, and there is no terminal to give it.`, {
       exitCode: ExitCode.USAGE,
       code: 'confirmation_required',
-      hint: `Nothing was sent. If you are sure, run it again with --yes: funnelchat send ${send.phone} ${shellQuote(send.text)} --device ${send.deviceId}${send.timeout === undefined ? '' : ` --timeout ${send.timeout}`} --yes`,
+      hint: 'Nothing was sent. If you are sure, run the same command with --yes before the phone and message.',
       details: { device_id: send.deviceId, phone: send.phone },
     });
   }
-  const question = `Send to ${send.phone} from ${send.from}: ${send.text}\nIt goes out by WhatsApp and cannot be taken back. Type "yes" to go ahead: `;
+  const question = `Send to ${send.phone} from ${send.from}: ${previewText(send.text)}\nIt goes out by WhatsApp and cannot be taken back. Type "yes" to go ahead: `;
   if (!isYes(await promptLine(ctx.io.stdin, ctx.io.stderr, question, ctx.io.signal))) {
     throw new CliError('Not confirmed: nothing was sent.', { exitCode: ExitCode.USAGE, code: 'not_confirmed' });
   }
+}
+
+/** Keeps control characters and line breaks in the confirmation preview on a single line. */
+function previewText(text: string): string {
+  return text.replace(/[\\\p{Cc}\p{Bidi_Control}\p{Zl}\p{Zp}]/gu, (character) =>
+    character === '\\' ? '\\\\' : `\\u${character.codePointAt(0)!.toString(16).padStart(4, '0')}`,
+  );
 }
 
 /** A rejected send, in plain words, saying that nothing went out where the API guarantees it. */

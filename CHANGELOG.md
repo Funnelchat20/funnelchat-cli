@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.8.0
 
 - **A WhatsApp message asks first** (Funnelchat#6242). `funnelchat send` and the 9 functions of `funnelchat api`
   that send one (`message.sendMessage`, `conversation.sendMessage`, `messageTemplate.send`, `contactCard.store`,

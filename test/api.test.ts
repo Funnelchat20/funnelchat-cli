@@ -123,7 +123,7 @@ describe('funnelchat api', () => {
     const sends = [...SENDS_WHATSAPP].map((name) => operations.find((o) => o.name === name));
     // Every name is a function of the spec this CLI carries: one it renames or drops fails here, not in silence.
     expect(sends.map((o) => o?.name)).toEqual([...SENDS_WHATSAPP]);
-    for (const name of ['message.sendMessage', 'messageTemplate.send', 'apiGroupAction.sendMessage', 'contactCard.store', 'conversation.sendMessage', 'forwardMessage.store', 'whatsappFormSend.store', 'scheduledMessage.store']) {
+    for (const name of ['message.sendMessage', 'messageTemplate.send', 'apiGroupAction.sendMessage', 'contactCard.store', 'conversation.sendMessage', 'forwardMessage.store', 'whatsappFormSend.store', 'scheduledMessage.store', 'scheduledMessage.update']) {
       expect(SENDS_WHATSAPP.has(name), name).toBe(true);
     }
 
