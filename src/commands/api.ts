@@ -190,7 +190,10 @@ export async function apiCall(ctx: Context, op: OperationInfo, input: CallInput)
   }
   const client = ctx.client();
   const reason = confirmationReason(op, body);
-  if (reason !== null && !input.yes) await confirm(ctx, op, input.path, reason);
+  if (reason !== null && !input.yes) {
+    const bodyFromStdin = op.body !== null && input.body === '@-';
+    await confirm(ctx, op, input.path, reason, bodyFromStdin);
+  }
 
   if (!input.all) {
     const result = await client.request(op, { path: input.path, query: input.query, ...(body !== undefined ? { body } : {}) });
@@ -268,14 +271,23 @@ const WHY: Record<ConfirmationReason, string> = {
   all: 'acts on every record that matches (all=true), and may not be undone',
 };
 
-async function confirm(ctx: Context, op: OperationInfo, path: Record<string, string>, reason: ConfirmationReason): Promise<void> {
+async function confirm(
+  ctx: Context,
+  op: OperationInfo,
+  path: Record<string, string>,
+  reason: ConfirmationReason,
+  bodyFromStdin: boolean,
+): Promise<void> {
   const target = `${op.method} ${interpolatePath(op.path, path)}`;
   const why = WHY[reason];
-  if (!ctx.io.stdin.isTTY) {
-    throw new CliError(`${op.name} (${op.summary ?? target}) ${why}: it needs a confirmation, and there is no terminal to give it.`, {
+  if (bodyFromStdin || !ctx.io.stdin.isTTY) {
+    const unavailable = bodyFromStdin ? '--body @- has consumed standard input' : 'there is no terminal to give it';
+    throw new CliError(`${op.name} (${op.summary ?? target}) ${why}: it needs a confirmation, and ${unavailable}.`, {
       exitCode: ExitCode.USAGE,
       code: 'confirmation_required',
-      hint: `Nothing was sent. If you are sure, run it again with --yes (${target}).`,
+      hint: bodyFromStdin
+        ? 'Nothing was sent. Use --body @file.json to confirm in the terminal, or add --yes if you are sure.'
+        : `Nothing was sent. If you are sure, run it again with --yes (${target}).`,
       details: { function: op.name, route: target },
     });
   }

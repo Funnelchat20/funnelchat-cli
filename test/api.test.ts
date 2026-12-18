@@ -159,6 +159,24 @@ describe('funnelchat api', () => {
     expect(help.stdout).toContain('It sends a WhatsApp message, which cannot be taken back once it goes out: it asks for confirmation first, and without a terminal it needs --yes.');
   });
 
+  it('needs --yes when the body has consumed terminal input through EOF', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ status: 200, body: {} }));
+    const cwd = tempDir();
+    const args = ['--json', 'api', 'message.sendMessage', '--body', '@-'];
+    const body = { device_id: oid('dev', 3), phone: '12025550199', text: 'Hola' };
+    const options = { fetch, cwd, tty: true, stdin: JSON.stringify(body) };
+
+    const refused = await cli(args, options);
+    expect(refused.code).toBe(2);
+    expect(JSON.parse(refused.stderr).error).toMatchObject({ code: 'confirmation_required' });
+    expect(calls).toEqual([]);
+
+    const approved = await cli([...args, '--yes'], options);
+    expect(approved.code, approved.stderr).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ method: 'POST', body });
+  });
+
   it('what does not send a message, or only reads, keeps not asking', async () => {
     const { fetch, calls } = fakeFetch(() => ({ status: 200, body: {} }));
     const cwd = tempDir();
