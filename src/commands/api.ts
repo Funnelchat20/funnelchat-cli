@@ -419,7 +419,7 @@ function paramHelp(param: ParamInfo): string {
 function operationHelp(op: OperationInfo): string {
   const lines = ['', `${op.method} ${op.path}`];
   const place = [categoryOf(op)?.title, op.group].filter(Boolean).join(' › ');
-  if (place) lines.push(`Group: ${place}`);
+  if (place) lines.push('Group:', `  ${place}`);
   if (op.permission) lines.push(`Permission: ${op.permission}${op.domain ? ` (served by ${op.domain})` : ''}`);
   if (op.method !== 'GET') lines.push('A write: it is sent once and never retried on its own.');
   const reason = confirmationReason(op);

@@ -562,7 +562,7 @@ funnelchat contacts export --output-dir ./contacts --resume
 
 **The API's errors.** Every error of the API carries a stable code in `error` (the CLI's `code` and, with `--json`, `api_error`) and a text in `message`: `422 validation_failed` with the fields in `errors`, `404 not_found` (also for what belongs to another account: the API does not say whether it exists), `402 payment_required` when the payment of the account or of the workspace is overdue (it is not retried: settle it in the panel), and `429 rate_limited` with `Retry-After`. The CLI also puts these in plain words: `device_not_meta` and `device_not_ready` (it needs an official number, connected to Meta), `unsupported_provider` (the number does not allow that change), `meta_error` (with Meta's reason), `502 provider_error` (the provider did not answer: a read is retried), `402 plan_cap_reached` (a cap of your plan; nothing was done), `webhooks_limit_reached` (50 subscriptions per workspace) and `500 gate_misconfigured` (on our side: please report it).
 
-The CLI asks the API for its messages in Spanish (`Accept-Language: es`), so the `message` the API returns comes in Spanish. The CLI never puts it inside its own sentence: when it shows it, it goes quoted on a line of its own (`The API said: "…"`), and in `api_message` with `--json`. Decide by the exit code and by `code`, not by the text.
+The CLI asks the API for its messages in Spanish (`Accept-Language: es`), so the `message` the API returns comes in Spanish. The CLI never puts it inside its own sentence: when it shows it, it goes quoted on a line of its own (`"…"`), and in `api_message` with `--json`. Decide by the exit code and by `code`, not by the text.
 
 ### Exit codes
 

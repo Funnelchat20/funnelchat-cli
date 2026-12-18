@@ -98,6 +98,8 @@ export class ApiError extends CliError {
    * the CLI's sentence (in `api_message` with `--json`).
    */
   readonly apiMessage: string | undefined;
+  /** First validation error shown in the terminal. JSON carries the full errors object. */
+  readonly fieldDetail: string | undefined;
 
   constructor(init: ApiErrorInit) {
     const record = isRecord(init.body) ? init.body : undefined;
@@ -131,6 +133,7 @@ export class ApiError extends CliError {
     this.domain = init.domain;
     this.requestId = init.requestId;
     this.apiMessage = shown;
+    this.fieldDetail = init.override ? undefined : described.fieldDetail;
   }
 }
 
@@ -243,7 +246,7 @@ function describe(
   apiCode: string | undefined,
   apiMessage: string | undefined,
   fieldErrors: FieldErrors | undefined,
-): { exitCode: ExitCodeValue; message: string; hint?: string; quote?: true } {
+): { exitCode: ExitCodeValue; message: string; hint?: string; quote?: true; fieldDetail?: string } {
   const where = `${init.method} ${init.route}`;
   // The API's `message` is in Spanish: it never goes inside the CLI's English sentence, but on a line of its own.
   const quote = apiMessage ? { quote: true as const } : {};
@@ -285,8 +288,12 @@ function describe(
   }
   if (status === 422 && fieldErrors) {
     const first = Object.entries(fieldErrors)[0];
-    const detail = first ? ` ${first[0]}: ${first[1]?.[0] ?? ''}` : '';
-    return { exitCode: ExitCode.API, message: `The API did not accept the request (422 on ${where}).${detail ? `\n ${detail}` : ''}`, ...quote };
+    return {
+      exitCode: ExitCode.API,
+      message: `The API did not accept the request (422 on ${where}).`,
+      ...quote,
+      ...(first ? { fieldDetail: `${first[0]}: ${first[1]?.[0] ?? ''}` } : {}),
+    };
   }
   if (status === 500 && apiCode === 'edge_misconfigured') {
     return {

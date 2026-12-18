@@ -79,9 +79,13 @@ export class Output {
       };
       this.#write(this.stderr, `${JSON.stringify(body)}\n`);
     } else {
-      // The API's `message` is in Spanish: quoted on a line of its own, never inside the CLI's sentence.
-      const said = cliError instanceof ApiError && cliError.apiMessage ? [`  The API said: "${cliError.apiMessage}"`] : [];
-      this.#lines(this.stderr, [`error: ${cliError.message}`, ...said, ...(cliError.hint ? cliError.hint.split('\n').map((l) => `  ${l}`) : [])]);
+      const lines = [`error: ${cliError.message}`];
+      if (cliError instanceof ApiError) {
+        if (cliError.apiMessage) lines.push(`  ${JSON.stringify(cliError.apiMessage)}`);
+        if (cliError.fieldDetail) lines.push(`  ${cliError.fieldDetail}`);
+      }
+      if (cliError.hint) lines.push(...cliError.hint.split('\n').map((line) => `  ${line}`));
+      this.#lines(this.stderr, lines);
       if (this.options.verbose && cliError.exitCode === ExitCode.UNEXPECTED && error instanceof Error && error.stack) {
         this.#lines(this.stderr, error.stack);
       }

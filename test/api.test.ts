@@ -106,6 +106,17 @@ describe('funnelchat api', () => {
     expect(help.stdout).not.toMatch(/Query, [^\n]*\. \p{Lu}/u);
   });
 
+  it('shows the spec group and body descriptions on their own lines in contact.store help', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ status: 500 }));
+    const help = await cli(['api', 'contact.store', '--help'], { fetch, cwd: tempDir() });
+    expect(help.code, help.stderr).toBe(0);
+    expect(help.stdout).toMatch(/^Crear un contacto$/m);
+    expect(help.stdout).toMatch(/^Group:\n +Funciones de WhatsApp › Contactos$/m);
+    expect(help.stdout).toMatch(/^ +name +string or null\n +Nombre del contacto$/m);
+    expect(help.stdout).toMatch(/^A write: it is sent once and never retried on its own\.$/m);
+    expect(calls).toHaveLength(0);
+  });
+
   it('a deletion sent by POST or PUT asks too: contact.destroy --field all=true without a terminal sends nothing', async () => {
     const { fetch, calls } = fakeFetch(() => ({ status: 200, body: {} }));
     const cwd = tempDir();
