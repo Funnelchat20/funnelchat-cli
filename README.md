@@ -7,10 +7,12 @@ npm install --global @funnelchat-hq/cli
 
 funnelchat login                                        # 1. paste your API key; it is not shown
 funnelchat connect                                      # 2. open the link it prints and scan the QR with WhatsApp
-funnelchat send 5491122334455 "Hello from Funnelchat"   # 3. and watch it: queued → sent → delivered → read
+funnelchat send 5491122334455 "Hello from Funnelchat"   # 3. type yes, and watch it: queued → sent → delivered → read
 ```
 
 ```
+Send to 5491122334455 from Support (5491100000002): Hello from Funnelchat
+It goes out by WhatsApp and cannot be taken back. Type "yes" to go ahead: yes
 Sending to 5491122334455 from Support (5491100000002)…
   queued
   sent       after 1 s
@@ -55,7 +57,7 @@ funnelchat api broadcast.index --perPage 50             # call one: the answer, 
 ## What it does and what it does not
 
 - **It writes only when you ask it to.** `connect` creates a connect link, `send` sends a message (and creates the contact if the phone is new), `groups follow` imports a group into your account, and `funnelchat api` calls the function you name, which writes if it is not a `GET`. Every other command only reads: each call it makes is a `GET`.
-- **What cannot be undone asks first.** A function of `funnelchat api` that deletes or cancels asks you to confirm it, whatever its method (`POST`, `PUT` or `DELETE`); without a terminal, it needs `--yes` and otherwise sends nothing.
+- **What cannot be undone asks first.** A function of `funnelchat api` that deletes or cancels asks you to confirm it, whatever its method (`POST`, `PUT` or `DELETE`). A WhatsApp message cannot be taken back either: `send` and the functions of `funnelchat api` that send one (to a phone, a contact or a group, now or scheduled) ask too. Without a terminal, they need `--yes` and otherwise send nothing.
 - **A write is sent once.** The CLI never repeats it on its own; if the network fails halfway, it says the write may have arrived, so you can check before repeating it.
 - **It exports by paging through the public API**, because the API has no server-side export. A large account takes a while: the CLI goes at a low pace on purpose, so it does not slow down your panel.
 - **It never stores or shows your key** anywhere except your configuration file, if you use `funnelchat login`.
@@ -219,7 +221,9 @@ funnelchat send "+54 9 11 2233-4455" "Hello" --device dev_Ac7Ku7iIZDXJTjVq0n1B2c
 |---|---|
 | `--device <id>` | The number it sends from. By default, the only connected number of your account. With several, it never picks one: it sends nothing and lists their ids (exit code `2`, `device_required`, and the numbers in `--json`). |
 | `--timeout <seconds>` | How long to watch the status. By default, 90. `0` sends and does not watch. |
+| `-y`, `--yes` | Sends without asking. Without a terminal (a script, an agent) nothing is sent without it. |
 
+- **It asks before sending:** it shows the phone, the number it goes out from and the text, and sends only if you type `yes`. Without a terminal and without `--yes`, nothing is sent: exit code `2`, `confirmation_required`, with `device_id` and `phone` in `--json` and a hint to add `--yes` to the command. The number is chosen first (a read), so `device_required` comes before it.
 - **The phone**, with its country code. Spaces, dashes, dots, parentheses and a leading `+` are dropped; a phone with spaces goes in quotes, so that it reaches the CLI as one argument. It does not need to be a contact yet: the send creates it (`POST /api/v1/message/send-message`, with `device_id`, `phone` and `text`).
 - **The status:** `queued` (in line, not sent yet), `sent`, `delivered` and `read`, or `failed` with the reason. The CLI reads it with `GET /api/v1/contacts/{contact}/messages/{message}`, 1 second after each change and then less and less often (2 s, 4 s… up to 10 s). If the recipient turned read receipts off, it stays `delivered`.
 - **Exit codes:** `0` when it is read, or still on its way when `--timeout` ends; `6` when it failed (`code` `message_failed`, with the reason in `--json`). Ctrl+C stops watching (`130`); the message was already sent.
@@ -457,7 +461,7 @@ funnelchat api campaign.status --campaign cmp_A6RMvAOjr0mHuLr08RpcwWu --field ac
 - **The answer is printed as JSON**, as the API returns it. An answer without a body (`204`) prints nothing.
 - **A listing pages** as the spec says: `--page` or `--cursor` for one page, or `--all` for every page, in a single JSON array (it asks for the largest page the spec allows).
 - **A write** (a function that is not a `GET`) is sent once and never retried, like the rest of the CLI's.
-- **What cannot be undone asks first**, whatever its method. The spec marks it with `x-fc-destructive: true`: 25 functions, among them deleting contacts (`contact.destroy`, a `POST`), tags and custom fields, cancelling a broadcast, a flow run or a scheduled message, deleting a template, a number, a webhook or a campaign, and emptying a number's message queue. As a safety net, in case the spec misses one, a function named `.destroy…`, `.delete…` or `.cancel…`, a `DELETE` the spec does not mark either way and a body with `all=true` ask too. The CLI asks you to type `yes`; without a terminal (a script, an agent) nothing is sent unless you add `--yes`: exit code `2`, `confirmation_required`. `funnelchat api list` shows `(asks to confirm)` next to them.
+- **What cannot be undone asks first**, whatever its method. The spec marks it with `x-fc-destructive: true`: 25 functions, among them deleting contacts (`contact.destroy`, a `POST`), tags and custom fields, cancelling a broadcast, a flow run or a scheduled message, deleting a template, a number, a webhook or a campaign, and emptying a number's message queue. As a safety net, in case the spec misses one, a function named `.destroy…`, `.delete…` or `.cancel…`, a `DELETE` the spec does not mark either way and a body with `all=true` ask too. So do the 9 functions that send a WhatsApp message, although the spec marks them as undoable: `message.sendMessage`, `conversation.sendMessage`, `messageTemplate.send`, `contactCard.store`, `forwardMessage.store`, `whatsappFormSend.store`, `apiGroupAction.sendMessage` (to a group), `scheduledMessage.store` and `scheduledMessage.update` (with `send_option=now` it goes out when saved). The CLI asks you to type `yes`; without a terminal (a script, an agent) nothing is sent unless you add `--yes`: exit code `2`, `confirmation_required`. When using `--body @-` for one of these functions, standard input is used up by the JSON. Add `--yes` to authorize the call, or use `--body @file.json` to confirm in the terminal. `funnelchat api list` shows `(asks to confirm)` next to them.
 - **Errors** are like every command's: the exit code by the status, and the `X-Request-Id` to quote.
 
 The command has nothing written for any one function: it is generated from the spec. When the spec of the CLI changes, `funnelchat api` lists and calls what the new one has.
@@ -469,7 +473,7 @@ Agents that work in a terminal are good at running commands, and `funnelchat` le
 1. **Find the function**: `funnelchat api list <words> --json` gives each function's name, method, path, what it is for, its group, its permission and whether it asks for confirmation. Without words, all of them.
 2. **Learn what it takes**: `funnelchat api <function> --help` lists its options and body fields, with their types, the required ones and the allowed values, and ends with an example.
 3. **Call it**: `funnelchat --json api <function> --<parameter> <value> --field <key>=<value>`. The answer goes to stdout as JSON; an error is one JSON object on stderr, with `code`, `exit_code`, `hint` and `request_id`.
-4. **Confirm before what cannot be undone.** It is the rule an agent should follow anyway: ask the person before deleting or cancelling. Without `--yes`, the CLI refuses a function that cannot be undone and sends nothing (exit code `2`, `confirmation_required`); the agent shows the person what it is about to do, and adds `--yes` only after the person says yes.
+4. **Confirm before what cannot be undone.** It is the rule an agent should follow anyway: ask the person before sending a message, deleting or cancelling. Without `--yes`, the CLI refuses `send` and a function that sends a message or cannot be undone, and sends nothing (exit code `2`, `confirmation_required`); the agent shows the person what it is about to do, and adds `--yes` only after the person says yes.
 
 Do not paste the key into the agent's chat: run `funnelchat login` yourself, or set `FUNNELCHAT_API_KEY` in its environment, with a key that has only the permissions the agent needs. Instructions like these are enough for an agent:
 
@@ -570,7 +574,7 @@ The CLI asks the API for its messages in Spanish (`Accept-Language: es`), so the
 |---|---|
 | `0` | All good. |
 | `1` | An unexpected error. |
-| `2` | Wrong usage: an invalid option or value, or `--resume` with options different from the original ones; an `api` function that cannot be undone, not confirmed (without a terminal, without `--yes`: `confirmation_required`); `send` or `groups` without `--device` and several numbers (`device_required`); or a link through Meta, not available yet (`meta_connect_unavailable`). Nothing was sent. |
+| `2` | Wrong usage: an invalid option or value, or `--resume` with options different from the original ones; `send`, or an `api` function that sends a message or cannot be undone, not confirmed (without a terminal, without `--yes`: `confirmation_required`); `send` or `groups` without `--device` and several numbers (`device_required`); or a link through Meta, not available yet (`meta_connect_unavailable`). Nothing was sent. |
 | `3` | No key, a key the API rejects (`401`) or a key without the permission the route needs (`403`). |
 | `4` | Not found in your account, or it belongs to another account (`404 not_found`); or the route does not exist in the API (`404 route_not_found`). |
 | `5` | An API limit the CLI does not wait for on its own: the daily cap or a long `Retry-After`. It can be resumed. |
@@ -620,7 +624,7 @@ npm run build
 
 To develop you need Node 20.19 or later (for the test tools); the CLI it builds runs on Node 18.
 
-**The tests** use simulated answers, with the same shapes as the API (pages by number and by cursor). They cover paging, resuming, `429`s, that the key never shows up in any output or any file, that no file is overwritten, the manifest's SHA-256, and the first use: `connect` waiting for the number (also a reconnection), and `send` watching the status until it is read; and `funnelchat api`: listing, a read, a write with a body and the confirmation of what cannot be undone, also by `POST`.
+**The tests** use simulated answers, with the same shapes as the API (pages by number and by cursor). They cover paging, resuming, `429`s, that the key never shows up in any output or any file, that no file is overwritten, the manifest's SHA-256, and the first use: `connect` waiting for the number (also a reconnection), and `send` watching the status until it is read; and `funnelchat api`: listing, a read, a write with a body and the confirmation of what cannot be undone, also by `POST`, and of what sends a message, also with `send`.
 
 **End to end against the sandbox** ([funnelchat-sandbox](https://github.com/Funnelchat20/funnelchat-sandbox) 0.7.0 or later). Against one already running, on a port of your own (it resets it first, and runs the built CLI, `npm run build`, for Ctrl+C):
 

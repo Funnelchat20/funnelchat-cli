@@ -23,15 +23,15 @@ const FIRST_USE_HELP = `
 First use:
   funnelchat login                                        paste your key; it is not shown
   funnelchat connect                                      open the link and scan the QR with WhatsApp
-  funnelchat send 5491122334455 "Hello from Funnelchat"   and watch it: queued, sent, delivered, read
+  funnelchat send 5491122334455 "Hello from Funnelchat"   type yes, and watch it: queued, sent, delivered, read
 `;
 
 const EXIT_CODES_HELP = `
 Exit codes:
   0    all good
   1    unexpected error
-  2    wrong usage (invalid option or value), or something that cannot be undone and has no terminal to
-       confirm it and no --yes (code confirmation_required): nothing was sent
+  2    wrong usage (invalid option or value), or something that cannot be undone (a WhatsApp message sent,
+       too) and has no terminal to confirm it and no --yes (code confirmation_required): nothing was sent
   3    no key, a key the API rejects (401) or a missing permission (403)
   4    not found in your account (404)
   5    an API limit the CLI does not wait for (daily cap or a long Retry-After): it can be resumed
@@ -48,8 +48,8 @@ Environment variables:
   FUNNELCHAT_CONFIG_DIR  where to keep the configuration
 
 Only connect, send and groups follow change something in your account, and so do the api functions that
-are not a GET; every other command only reads. A write is sent once and never retried on its own. An api
-function that cannot be undone asks for confirmation first (--yes skips it).`;
+are not a GET; every other command only reads. A write is sent once and never retried on its own. send, and an
+api function that sends a WhatsApp message or cannot be undone, ask for confirmation first (--yes skips it).`;
 
 type Action = (ctx: ContextType, command: Command, ...args: unknown[]) => Promise<void> | void;
 
@@ -136,6 +136,7 @@ export async function run(argv: string[], io: Io): Promise<number> {
     .description('Sends a text message to a phone, even one that is not a contact yet, and shows its status live: queued, sent, delivered, read.')
     .option('--device <id>', 'Number to send from (by default the only connected one).')
     .option('--timeout <seconds>', `How long to watch the status (${SEND_TIMEOUT_SECONDS} by default; 0 does not watch).`)
+    .option('-y, --yes', 'Does not ask for confirmation before sending: without a terminal (a script, an agent) nothing is sent without it.')
     .action(action((ctx, command, phone, text) => send(ctx, phone as string, text as string[], command.opts() as SendFlags)));
 
   const groups = program.command('groups').description('WhatsApp groups of a number connected by QR.');

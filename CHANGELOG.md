@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0
+
+- **A WhatsApp message asks first** (Funnelchat#6242). `funnelchat send` and the 9 functions of `funnelchat api`
+  that send one (`message.sendMessage`, `conversation.sendMessage`, `messageTemplate.send`, `contactCard.store`,
+  `forwardMessage.store`, `whatsappFormSend.store`, `apiGroupAction.sendMessage`, `scheduledMessage.store` and
+  `scheduledMessage.update`) used to send at once, also from a script or an agent. In a terminal they ask you to
+  type `yes`; without one and without `--yes`, nothing is sent: exit code `2`, `confirmation_required`, as the MCP
+  does since Funnelchat#2336. `send` has `-y`/`--yes`, and `funnelchat api list` says `asks_confirmation: true`
+  for them. **A script that sends has to add `--yes`.**
+
 ## 0.7.0
 
 The spec of the developer portal at `5c9ed62` (`v0.7.0-54-g5c9ed62`, sha256 `b98c53bd…`), of 27-11-2026: 260
