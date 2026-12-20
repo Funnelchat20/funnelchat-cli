@@ -97,7 +97,7 @@ Without `npm link`, run `node dist/cli.js` instead of `funnelchat`.
 
 ## Authentication
 
-The CLI uses an API key of your account: `<id>|fc_live_...`, complete, as the **Developers** screen shows it when you create it. The permission each command needs:
+The CLI uses an API key of your account: `<id>|fc_live_...`, complete, as the **Developers** screen shows it when you create it. Creating API keys needs the **Plan API** or the **Plan Zero** (the free trial, which you turn on in the panel, in **Developers**); with either one active, **Developers** shows **Create key**. The permission each command needs:
 
 | Command | Permission |
 |---|---|
