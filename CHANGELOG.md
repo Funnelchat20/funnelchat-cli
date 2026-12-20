@@ -1,7 +1,14 @@
 # Changelog
 
-## 0.7.1
+## 0.8.0
 
+- **A WhatsApp message asks first** (Funnelchat#6242). `funnelchat send` and the 9 functions of `funnelchat api`
+  that send one (`message.sendMessage`, `conversation.sendMessage`, `messageTemplate.send`, `contactCard.store`,
+  `forwardMessage.store`, `whatsappFormSend.store`, `apiGroupAction.sendMessage`, `scheduledMessage.store` and
+  `scheduledMessage.update`) used to send at once, also from a script or an agent. In a terminal they ask you to
+  type `yes`; without one and without `--yes`, nothing is sent: exit code `2`, `confirmation_required`, as the MCP
+  does since Funnelchat#2336. `send` has `-y`/`--yes`, and `funnelchat api list` says `asks_confirmation: true`
+  for them. **A script that sends has to add `--yes`.**
 - **The API's Spanish never goes inside the CLI's English sentence.** An error used to read
   `The API rejected the key (401 on GET /api/v1/me): Falta la API key o no es válida.`; now the CLI's sentence
   ends on its own and the API's `message` follows quoted on its own line (`"…"`), and in
