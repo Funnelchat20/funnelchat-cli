@@ -78,7 +78,7 @@ export interface ApiErrorInit {
   /** `X-Request-Id` of the response: the id support finds the call by. */
   requestId?: string | undefined;
   /** Replaces the default description (used when the CLI decides to stop on a long wait). */
-  override?: { message: string; exitCode: ExitCodeValue; details?: Record<string, unknown> };
+  override?: { message: string; exitCode: ExitCodeValue; apiMessage?: string | undefined; details?: Record<string, unknown> };
 }
 
 /** The API answered with a non-2xx status. */
@@ -93,6 +93,13 @@ export class ApiError extends CliError {
   readonly domain: string | null;
   /** `X-Request-Id` of the response, when it had one. */
   readonly requestId: string | undefined;
+  /**
+   * The API's own `message` (in Spanish), when the error shows it: on a line of its own, quoted, never inside
+   * the CLI's sentence (in `api_message` with `--json`).
+   */
+  readonly apiMessage: string | undefined;
+  /** First validation error shown in the terminal. JSON carries the full errors object. */
+  readonly fieldDetail: string | undefined;
 
   constructor(init: ApiErrorInit) {
     const record = isRecord(init.body) ? init.body : undefined;
@@ -101,6 +108,7 @@ export class ApiError extends CliError {
     const fieldErrors = isRecord(record?.errors) ? (record.errors as FieldErrors) : undefined;
     const described = describe(init, apiCode, apiMessage, fieldErrors);
     const { exitCode, message } = init.override ?? described;
+    const shown = init.override ? init.override.apiMessage : described.quote ? apiMessage : undefined;
     const hint = withRequestId(init.override ? undefined : described.hint, init.requestId);
     super(message, {
       exitCode,
@@ -111,6 +119,7 @@ export class ApiError extends CliError {
         route: `${init.method} ${init.route}`,
         ...(apiCode ? { api_error: apiCode } : {}),
         ...(init.retryAfter !== undefined ? { retry_after: init.retryAfter } : {}),
+        ...(shown ? { api_message: shown } : {}),
         ...(fieldErrors ? { errors: fieldErrors } : {}),
         ...(init.requestId ? { request_id: init.requestId } : {}),
         ...init.override?.details,
@@ -123,6 +132,8 @@ export class ApiError extends CliError {
     this.route = init.route;
     this.domain = init.domain;
     this.requestId = init.requestId;
+    this.apiMessage = shown;
+    this.fieldDetail = init.override ? undefined : described.fieldDetail;
   }
 }
 
@@ -138,7 +149,7 @@ function withRequestId(hint: string | undefined, requestId: string | undefined):
  * changes by area). The exit code still comes from the status. `payment_required` is declared by the spec
  * since portal v0.6.15 for most routes, those of `send` and `connect` included; the codes under "numbers,
  * Meta and the plan" and `gate_misconfigured`, since v0.6.16, mostly on routes only `funnelchat api` calls.
- * With `keepApiMessage`, the API's `message` follows: it says what the code alone does not (Meta's reason).
+ * With `keepApiMessage`, the API's `message` is shown too: it says what the code alone does not (Meta's reason).
  * The others, all in production: conversations v1.19.21 (sends of a key), accounts v1.5.97 (connect links)
  * and communities v2.35.7 (following a group), as the full unified spec of developers-portal 99928866 and funnelchat-node
  * feat/seguir-un-grupo @ f913feb (src/core/error-codes.ts) list them.
@@ -235,27 +246,30 @@ function describe(
   apiCode: string | undefined,
   apiMessage: string | undefined,
   fieldErrors: FieldErrors | undefined,
-): { exitCode: ExitCodeValue; message: string; hint?: string } {
+): { exitCode: ExitCodeValue; message: string; hint?: string; quote?: true; fieldDetail?: string } {
   const where = `${init.method} ${init.route}`;
-  const said = apiMessage ? `: ${apiMessage}` : '.';
+  // The API's `message` is in Spanish: it never goes inside the CLI's English sentence, but on a line of its own.
+  const quote = apiMessage ? { quote: true as const } : {};
   const { status } = init;
   if (status === 401) {
     return {
       exitCode: ExitCode.AUTH,
-      message: `The API rejected the key (401 on ${where})${said}`,
+      message: `The API rejected the key (401 on ${where}).`,
+      ...quote,
       hint: 'Check that the key is complete (with the `<id>|` at the start) and still active, and run `funnelchat login` again.',
     };
   }
   const known = apiCode !== undefined && Object.hasOwn(KNOWN_API_ERRORS, apiCode) ? KNOWN_API_ERRORS[apiCode] : undefined;
   if (known) {
-    const message = `${known.message} (${status} ${apiCode} on ${where})${known.keepApiMessage ? said : ''}`;
-    return { exitCode: exitCodeOf(status), message, ...(known.hint ? { hint: known.hint } : {}) };
+    const message = `${known.message} (${status} ${apiCode} on ${where})${known.keepApiMessage ? '.' : ''}`;
+    return { exitCode: exitCodeOf(status), message, ...(known.hint ? { hint: known.hint } : {}), ...(known.keepApiMessage ? quote : {}) };
   }
   if (status === 403) {
     const permission = init.permission ? ` This route needs \`${init.permission}\`.` : '';
     return {
       exitCode: ExitCode.AUTH,
-      message: `The key cannot use ${where} (403${apiCode ? ` ${apiCode}` : ''})${said}`,
+      message: `The key cannot use ${where} (403${apiCode ? ` ${apiCode}` : ''}).`,
+      ...quote,
       hint: apiCode === 'route_not_available' ? 'No key enables it for now.' : `Create a key with the missing permission.${permission}`,
     };
   }
@@ -267,15 +281,19 @@ function describe(
     };
   }
   if (status === 404) {
-    return { exitCode: ExitCode.NOT_FOUND, message: `Not found in your account (404 on ${where})${said}` };
+    return { exitCode: ExitCode.NOT_FOUND, message: `Not found in your account (404 on ${where}).`, ...quote };
   }
   if (status === 429) {
-    return { exitCode: ExitCode.RATE_LIMITED, message: `The API asked to wait (429${apiCode ? ` ${apiCode}` : ''} on ${where})${said}` };
+    return { exitCode: ExitCode.RATE_LIMITED, message: `The API asked to wait (429${apiCode ? ` ${apiCode}` : ''} on ${where}).`, ...quote };
   }
   if (status === 422 && fieldErrors) {
     const first = Object.entries(fieldErrors)[0];
-    const detail = first ? ` ${first[0]}: ${first[1]?.[0] ?? ''}` : '';
-    return { exitCode: ExitCode.API, message: `The API did not accept the request (422 on ${where})${said}${detail ? `\n ${detail}` : ''}` };
+    return {
+      exitCode: ExitCode.API,
+      message: `The API did not accept the request (422 on ${where}).`,
+      ...quote,
+      ...(first ? { fieldDetail: `${first[0]}: ${first[1]?.[0] ?? ''}` } : {}),
+    };
   }
   if (status === 500 && apiCode === 'edge_misconfigured') {
     return {
@@ -291,7 +309,7 @@ function describe(
       hint: 'Try again in a few minutes; if it persists, please report it.',
     };
   }
-  return { exitCode: ExitCode.API, message: `The API answered ${status}${apiCode ? ` ${apiCode}` : ''} on ${where}${said}` };
+  return { exitCode: ExitCode.API, message: `The API answered ${status}${apiCode ? ` ${apiCode}` : ''} on ${where}.`, ...quote };
 }
 
 /** The request never got an answer: DNS, connection refused, reset, TLS, timeout. */
