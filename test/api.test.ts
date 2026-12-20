@@ -82,7 +82,8 @@ describe('funnelchat api', () => {
 
     const refused = await cli(args, { fetch, cwd });
     expect(refused.code).toBe(2);
-    expect(refused.stderr).toContain('device.destroy (Borrar un número) cannot be undone');
+    expect(refused.stderr).toContain(`device.destroy (DELETE /api/v1/devices/${device}) cannot be undone`);
+    expect(refused.stderr).not.toContain('Borrar un número');
     expect(refused.stderr).toContain(`run it again with --yes (DELETE /api/v1/devices/${device})`);
     const declined = await cli(args, { fetch, cwd, tty: true, stdin: 'no\n' });
     expect(declined.code).toBe(2);
@@ -90,10 +91,30 @@ describe('funnelchat api', () => {
 
     const confirmed = await cli(args, { fetch, cwd, tty: true, stdin: 'yes\n' });
     expect(confirmed.code, confirmed.stderr).toBe(0);
-    expect(confirmed.stderr).toContain(`DELETE /api/v1/devices/${device}\nIt cannot be undone. Type "yes" to go ahead:`);
+    expect(confirmed.stderr).toContain(`Borrar un número\ndevice.destroy: DELETE /api/v1/devices/${device}\nIt cannot be undone. Type "yes" to go ahead:`);
     const yes = await cli([...args, '--yes'], { fetch, cwd });
     expect(yes.code, yes.stderr).toBe(0);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([`DELETE /api/v1/devices/${device}`, `DELETE /api/v1/devices/${device}`]);
+  });
+
+  it('the help of a function keeps the spec\'s Spanish texts on lines of their own, apart from the CLI\'s English', async () => {
+    const { fetch } = fakeFetch(() => ({ status: 500 }));
+    const help = await cli(['api', 'messageTemplate.templates', '--help'], { fetch, cwd: tempDir() });
+    expect(help.code, help.stderr).toBe(0);
+    expect(help.stdout).toMatch(/--name <string> +Query, string or null\.\n +Parte del nombre\n/);
+    expect(help.stdout).toMatch(/--perPage <integer> +Query, integer\.\n +Plantillas por página\n/);
+    expect(help.stdout).not.toMatch(/Query, [^\n]*\. \p{Lu}/u);
+  });
+
+  it('shows the spec group and body descriptions on their own lines in contact.store help', async () => {
+    const { fetch, calls } = fakeFetch(() => ({ status: 500 }));
+    const help = await cli(['api', 'contact.store', '--help'], { fetch, cwd: tempDir() });
+    expect(help.code, help.stderr).toBe(0);
+    expect(help.stdout).toMatch(/^Crear un contacto$/m);
+    expect(help.stdout).toMatch(/^Group:\n +Funciones de WhatsApp › Contactos$/m);
+    expect(help.stdout).toMatch(/^ +name +string or null\n +Nombre del contacto$/m);
+    expect(help.stdout).toMatch(/^A write: it is sent once and never retried on its own\.$/m);
+    expect(calls).toHaveLength(0);
   });
 
   it('a deletion sent by POST or PUT asks too: contact.destroy --field all=true without a terminal sends nothing', async () => {
@@ -141,7 +162,8 @@ describe('funnelchat api', () => {
 
     const args = ['api', 'message.sendMessage', '--field', `device_id=${oid('dev', 3)}`, '--field', 'phone=5491122334455', '--field', 'text=Hola'];
     const human = await cli(args, { fetch, cwd });
-    expect(human.stderr).toContain('message.sendMessage (Mandar un mensaje) sends a WhatsApp message, which cannot be taken back once it goes out');
+    expect(human.stderr).toContain('message.sendMessage (POST /api/v1/message/send-message) sends a WhatsApp message, which cannot be taken back once it goes out');
+    expect(human.stderr).not.toContain('Mandar un mensaje');
     expect(human.stderr).toContain('run it again with --yes (POST /api/v1/message/send-message)');
     const declined = await cli(args, { fetch, cwd, tty: true, stdin: 'no\n' });
     expect(declined.code).toBe(2);
@@ -150,7 +172,7 @@ describe('funnelchat api', () => {
 
     const confirmed = await cli(args, { fetch, cwd, tty: true, stdin: 'yes\n' });
     expect(confirmed.code, confirmed.stderr).toBe(0);
-    expect(confirmed.stderr).toContain('POST /api/v1/message/send-message\nIt sends a WhatsApp message, which cannot be taken back once it goes out. Type "yes" to go ahead:');
+    expect(confirmed.stderr).toContain('Mandar un mensaje\nmessage.sendMessage: POST /api/v1/message/send-message\nIt sends a WhatsApp message, which cannot be taken back once it goes out. Type "yes" to go ahead:');
     const yes = await cli([...args, '--yes'], { fetch, cwd });
     expect(yes.code, yes.stderr).toBe(0);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['POST /api/v1/message/send-message', 'POST /api/v1/message/send-message']);

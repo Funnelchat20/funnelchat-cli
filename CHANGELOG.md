@@ -9,6 +9,13 @@
   type `yes`; without one and without `--yes`, nothing is sent: exit code `2`, `confirmation_required`, as the MCP
   does since Funnelchat#2336. `send` has `-y`/`--yes`, and `funnelchat api list` says `asks_confirmation: true`
   for them. **A script that sends has to add `--yes`.**
+- **The API's Spanish never goes inside the CLI's English sentence.** An error used to read
+  `The API rejected the key (401 on GET /api/v1/me): Falta la API key o no es válida.`; now the CLI's sentence
+  ends on its own and the API's `message` follows quoted on its own line (`"…"`), and in
+  `api_message` with `--json` (`message` keeps only the CLI's text).
+- **`funnelchat api <function> --help`:** the spec's description of each option goes on a line of its own, as the
+  fields of the body already did. The group label and the group name also use separate lines. Confirming what cannot be undone names the function and its route; the summary
+  of the spec goes on its own line.
 
 ## 0.7.0
 

@@ -84,7 +84,54 @@ describe("the API entry's own errors", () => {
     const account = new FakeAccount().hook(() => ({ status: 400, body: { error: 'meta_error', message: 'El nombre de usuario ya está tomado.' } }));
     const result = await cli(['mac', 'status'], { fetch: account.fetch().fetch, cwd: tempDir() });
     expect(result.code).toBe(6);
-    expect(result.stderr).toContain('Meta rejected the request (400 meta_error on GET /api/v1/mac/status): El nombre de usuario ya está tomado.');
+    expect(result.stderr).toContain('error: Meta rejected the request (400 meta_error on GET /api/v1/mac/status).\n  "El nombre de usuario ya está tomado."\n');
+  });
+
+  it('the API\'s message, in Spanish, goes on a line of its own and never inside the CLI\'s sentence', async () => {
+    const rejected = () => new FakeAccount().hook(() => ({ status: 401, body: { error: 'unauthenticated', message: 'Falta la API key o no es válida.' } }));
+    const human = await cli(['whoami'], { fetch: rejected().fetch().fetch, cwd: tempDir() });
+    expect(human.code).toBe(3);
+    expect(human.stderr).toContain('error: The API rejected the key (401 on GET /api/v1/me).\n  "Falta la API key o no es válida."\n  Check that the key');
+    expect(human.stderr).not.toContain('): Falta');
+
+    const json = await cli(['--json', 'whoami'], { fetch: rejected().fetch().fetch, cwd: tempDir() });
+    expect(JSON.parse(json.stderr).error).toMatchObject({
+      code: 'unauthenticated',
+      message: 'The API rejected the key (401 on GET /api/v1/me).',
+      api_message: 'Falta la API key o no es válida.',
+    });
+
+    const forbidden = await cli(['--json', 'mac', 'status'], { fetch: new FakeAccount().hook(() => ({ status: 403, body: { error: 'permission_denied', message: 'Falta conversations:read.' } })).fetch().fetch, cwd: tempDir() });
+    expect(JSON.parse(forbidden.stderr).error).toMatchObject({ message: 'The key cannot use GET /api/v1/mac/status (403 permission_denied).', api_message: 'Falta conversations:read.' });
+  });
+
+  it('keeps 422 validation details outside the CLI message', async () => {
+    const errors = { name: ['El nombre es obligatorio.'] };
+    const invalid = () => new FakeAccount().hook(() => ({
+      status: 422,
+      body: { error: 'validation_failed', message: 'El pedido no es válido.', errors },
+    }));
+    const human = await cli(['mac', 'status'], { fetch: invalid().fetch().fetch, cwd: tempDir() });
+    expect(human.code).toBe(6);
+    expect(human.stderr).toContain(
+      'error: The API did not accept the request (422 on GET /api/v1/mac/status).\n  "El pedido no es válido."\n  name: El nombre es obligatorio.\n',
+    );
+
+    const json = await cli(['--json', 'mac', 'status'], { fetch: invalid().fetch().fetch, cwd: tempDir() });
+    expect(JSON.parse(json.stderr).error).toMatchObject({
+      message: 'The API did not accept the request (422 on GET /api/v1/mac/status).',
+      api_message: 'El pedido no es válido.',
+      errors,
+    });
+  });
+
+  it('a long Retry-After keeps the API\'s message apart too', async () => {
+    const account = new FakeAccount().hook(() => ({ status: 429, headers: { 'Retry-After': '40000' }, body: { error: 'rate_limited', message: 'Demasiadas solicitudes.' } }));
+    const result = await cli(['--json', 'mac', 'status'], { fetch: account.fetch().fetch, cwd: tempDir() });
+    expect(result.code).toBe(5);
+    const error = JSON.parse(result.stderr).error;
+    expect(error.message).toMatch(/^The API asked to wait \(429 rate_limited on GET \/api\/v1\/mac\/status\)\. The API asks to wait /);
+    expect(error.api_message).toBe('Demasiadas solicitudes.');
   });
 
   it('402 payment_required reads plainly and is not retried', async () => {

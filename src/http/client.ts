@@ -311,6 +311,7 @@ function stopForLongWait(error: ApiError, retryAfter: number, now: number, metho
     override: {
       message,
       exitCode: error.status === 429 ? ExitCode.RATE_LIMITED : ExitCode.API,
+      apiMessage: error.apiCode === 'daily_cap_exceeded' ? undefined : error.apiMessage,
       details: { resets_at: at.toISOString() },
     },
   });

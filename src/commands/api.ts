@@ -282,7 +282,7 @@ async function confirm(
   const why = WHY[reason];
   if (bodyFromStdin || !ctx.io.stdin.isTTY) {
     const unavailable = bodyFromStdin ? '--body @- has consumed standard input' : 'there is no terminal to give it';
-    throw new CliError(`${op.name} (${op.summary ?? target}) ${why}: it needs a confirmation, and ${unavailable}.`, {
+    throw new CliError(`${op.name} (${target}) ${why}: it needs a confirmation, and ${unavailable}.`, {
       exitCode: ExitCode.USAGE,
       code: 'confirmation_required',
       hint: bodyFromStdin
@@ -291,7 +291,8 @@ async function confirm(
       details: { function: op.name, route: target },
     });
   }
-  const answer = await promptLine(ctx.io.stdin, ctx.io.stderr, `${op.summary ?? op.name}: ${target}\nIt ${why}. Type "yes" to go ahead: `, ctx.io.signal);
+  // The summary is the spec's, in Spanish: alone on its line, before the CLI's question.
+  const answer = await promptLine(ctx.io.stdin, ctx.io.stderr, `${op.summary ? `${op.summary}\n` : ''}${op.name}: ${target}\nIt ${why}. Type "yes" to go ahead: `, ctx.io.signal);
   if (!isYes(answer)) throw new CliError('Not confirmed: nothing was sent.', { exitCode: ExitCode.USAGE, code: 'not_confirmed' });
 }
 
@@ -447,14 +448,15 @@ function paramHelp(param: ParamInfo): string {
   if (param.required) parts.push('required');
   if (isArray(param)) parts.push('repeat it for several');
   if (param.enum?.length) parts.push(`one of: ${param.enum.join(', ')}`);
-  return `${parts.join('; ')}.${param.description ? ` ${param.description}` : ''}`;
+  // The description is the spec's, in Spanish: on a line of its own, not inside the CLI's English one.
+  return `${parts.join('; ')}.${param.description ? `\n${param.description}` : ''}`;
 }
 
 /** What `funnelchat api <function> --help` says after the options. */
 function operationHelp(op: OperationInfo): string {
   const lines = ['', `${op.method} ${op.path}`];
   const place = [categoryOf(op)?.title, op.group].filter(Boolean).join(' › ');
-  if (place) lines.push(`Group: ${place}`);
+  if (place) lines.push('Group:', `  ${place}`);
   if (op.permission) lines.push(`Permission: ${op.permission}${op.domain ? ` (served by ${op.domain})` : ''}`);
   if (op.method !== 'GET') lines.push('A write: it is sent once and never retried on its own.');
   const reason = confirmationReason(op);

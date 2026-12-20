@@ -5,7 +5,7 @@
  * - Progress, notes, warnings and errors go to stderr, so stdout stays clean for scripts.
  * - With `--json`, an error is one JSON object on stderr: `{"error": {code, message, hint, exit_code, …}}`.
  */
-import { CliError, ExitCode } from './errors.js';
+import { ApiError, CliError, ExitCode } from './errors.js';
 import type { Redactor } from './http/redact.js';
 
 export interface Writer {
@@ -79,7 +79,13 @@ export class Output {
       };
       this.#write(this.stderr, `${JSON.stringify(body)}\n`);
     } else {
-      this.#lines(this.stderr, [`error: ${cliError.message}`, ...(cliError.hint ? cliError.hint.split('\n').map((l) => `  ${l}`) : [])]);
+      const lines = [`error: ${cliError.message}`];
+      if (cliError instanceof ApiError) {
+        if (cliError.apiMessage) lines.push(`  ${JSON.stringify(cliError.apiMessage)}`);
+        if (cliError.fieldDetail) lines.push(`  ${cliError.fieldDetail}`);
+      }
+      if (cliError.hint) lines.push(...cliError.hint.split('\n').map((line) => `  ${line}`));
+      this.#lines(this.stderr, lines);
       if (this.options.verbose && cliError.exitCode === ExitCode.UNEXPECTED && error instanceof Error && error.stack) {
         this.#lines(this.stderr, error.stack);
       }
