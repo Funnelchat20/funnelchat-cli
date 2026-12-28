@@ -24,8 +24,8 @@ describe('first use', () => {
     expect(result.code, result.stderr).toBe(0);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/v1/devices', 'POST /api/v1/connect-links', 'GET /api/v1/devices', 'GET /api/v1/devices']);
     expect(calls[1]?.body).toEqual({ type: 'qr' });
-    expect(result.stdout.indexOf(LINK)).toBeLessThan(result.stdout.indexOf(`Connected: 5491100000003, id ${oid('dev', 5)}.`));
-    expect(result.stdout).toContain(`funnelchat send <phone> "Hello from Funnelchat" --device ${oid('dev', 5)}`);
+    expect(result.stdout.indexOf(LINK)).toBeLessThan(result.stdout.indexOf(`Conectado: 5491100000003, id ${oid('dev', 5)}.`));
+    expect(result.stdout).toContain(`funnelchat send <teléfono> "Hola desde Funnelchat" --device ${oid('dev', 5)}`);
     expect(result.sleeps.filter((ms) => ms >= 1000)).toEqual([5000, 5000]);
   });
 
@@ -60,20 +60,20 @@ describe('first use', () => {
     expect(result.code, result.stderr).toBe(0);
     expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET /api/v1/devices', 'POST /api/v1/connect-links', 'GET /api/v1/devices']);
     expect(calls[1]?.body).toEqual({ type: 'qr', device_id: oid('dev', 4) });
-    expect(result.stdout).toContain('scan the QR code with WhatsApp on the phone of QR (5491100000002)');
-    expect(result.stdout).toContain(`It reconnects number ${oid('dev', 4)}: it does not add a new one.`);
-    expect(result.stdout).toContain(`Reconnected: QR (5491100000002), id ${oid('dev', 4)}.`);
+    expect(result.stdout).toContain('escanea el código QR con WhatsApp en el teléfono de QR (5491100000002)');
+    expect(result.stdout).toContain(`Reconecta el número ${oid('dev', 4)}: no agrega uno nuevo.`);
+    expect(result.stdout).toContain(`Reconectado: QR (5491100000002), id ${oid('dev', 4)}.`);
 
     const connected = account.fetch();
     const already = await cli(['connect', '--device', oid('dev', 4)], { fetch: connected.fetch, cwd: tempDir() });
     expect(already.code, already.stderr).toBe(0);
     expect(connected.calls.map((c) => c.method)).toEqual(['GET']);
-    expect(already.stdout).toContain(`QR (5491100000002), id ${oid('dev', 4)}, is already connected: there is nothing to reconnect and no link was created.`);
+    expect(already.stdout).toContain(`QR (5491100000002), id ${oid('dev', 4)}, ya está conectado: no hay nada que reconectar y no se creó ningún link.`);
 
     const official = account.fetch();
     const refused = await cli(['connect', '--device', oid('dev', 3)], { fetch: official.fetch, cwd: tempDir() });
     expect(refused.code).toBe(2);
-    expect(refused.stderr).toContain(`Oficial (5491100000001), id ${oid('dev', 3)}, is an official number: it reconnects through Meta, and that is not available by link yet.`);
+    expect(refused.stderr).toContain(`Oficial (5491100000001), id ${oid('dev', 3)}, es un número oficial: se reconecta por Meta, y eso todavía no está disponible con un link.`);
     expect(official.calls.map((c) => c.method)).toEqual(['GET']);
   });
 
@@ -82,8 +82,8 @@ describe('first use', () => {
     const result = await cli(['api', 'connectLink.store', '--field', 'type=meta'], { fetch, cwd: tempDir() });
     expect(result.code).toBe(6);
     expect(calls).toHaveLength(1);
-    expect(result.stderr).toContain('No link was created.');
-    expect(result.stderr).not.toContain('may have received it');
+    expect(result.stderr).toContain('No se creó ningún link.');
+    expect(result.stderr).not.toContain('puede que Funnelchat la haya recibido');
   });
 
   it('send picks the only connected number, sends by phone and shows the status until read; a known rejection reads plainly', async () => {
@@ -102,8 +102,8 @@ describe('first use', () => {
     const result = await cli(['send', '+54 9 11 2233-4455', 'Hello', 'from', 'Funnelchat', '--yes'], { fetch, cwd: tempDir() });
     expect(result.code, result.stderr).toBe(0);
     expect(calls.find((c) => c.method === 'POST')?.body).toEqual({ device_id: oid('dev', 4), phone: '5491122334455', text: 'Hello from Funnelchat' });
-    expect(result.stderr).toMatch(/queued[\s\S]*sent\s+after 1 s[\s\S]*delivered\s+after 2 s[\s\S]*read\s+after 5 s/);
-    expect(result.stdout).toContain(`Message ${oid('msg', 9001)} to 5491122334455: read 5 s after sending.`);
+    expect(result.stderr).toMatch(/en cola[\s\S]*enviado\s+a los 1 s[\s\S]*entregado\s+a los 2 s[\s\S]*leído\s+a los 5 s/);
+    expect(result.stdout).toContain(`Mensaje ${oid('msg', 9001)} a 5491122334455: leído 5 s después de enviarlo.`);
     // Backoff: 1 s after each change, doubling while nothing changes.
     expect(result.sleeps.filter((ms) => ms >= 1000)).toEqual([1000, 1000, 1000, 2000]);
 
@@ -113,8 +113,8 @@ describe('first use', () => {
     expect(windowClosed.calls.filter((c) => c.method === 'POST')).toHaveLength(1);
     const error = JSON.parse(rejected.stderr).error;
     expect(error).toMatchObject({ code: 'window_closed', status: 422, exit_code: 6 });
-    expect(error.message).toContain('within 24 hours');
-    expect(error.hint).toContain('Nothing was sent.');
+    expect(error.message).toContain('dentro de las 24 horas');
+    expect(error.hint).toContain('No se envió nada.');
   });
 
   it('send asks before sending (Funnelchat#6242): without a terminal it needs --yes; in a terminal only yes sends', async () => {
@@ -132,28 +132,31 @@ describe('first use', () => {
     expect(script.code).toBe(2);
     const error = JSON.parse(script.stderr).error;
     expect(error).toMatchObject({ code: 'confirmation_required', exit_code: 2, device_id: oid('dev', 4), phone: '5491122334455' });
-    expect(error.hint).toContain('run the same command with --yes before the phone and message');
+    expect(error.hint).toContain('ejecuta el mismo comando con --yes antes del teléfono y el mensaje');
     expect(error.hint).not.toContain('¡Hola');
     // An empty standard input that is not a terminal is not a yes either.
-    const piped = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), stdin: 'yes\n' });
-    expect(piped.code).toBe(2);
-    expect(piped.stderr).toContain('Sending to 5491122334455 from QR (5491100000002) cannot be taken back: it needs a confirmation, and there is no terminal to give it.');
-    for (const answer of ['no\n', '\n', '']) {
+    for (const answer of ['sí\n', 'yes\n']) {
+      const piped = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), stdin: answer });
+      expect(piped.code).toBe(2);
+      expect(piped.stderr).toContain('Enviar a 5491122334455 desde QR (5491100000002) no se puede deshacer: necesita una confirmación, y no hay terminal para darla.');
+    }
+    // Only an explicit yes sends: «sí», «si», «s», or «yes» and «y» as before 0.9.0.
+    for (const answer of ['no\n', '\n', '', 'n\n', 'sip\n', 'ok\n', 'ye\n', 'yes please\n', 'sí, claro\n']) {
       const declined = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), tty: true, stdin: answer });
       expect(declined.code, JSON.stringify(answer)).toBe(2);
-      expect(declined.stderr).toContain('Not confirmed: nothing was sent.');
+      expect(declined.stderr).toContain('No se confirmó: no se envió nada.');
     }
     expect(posts()).toEqual([]);
 
-    const confirmed = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), tty: true, stdin: 'yes\n' });
-    expect(confirmed.code, confirmed.stderr).toBe(0);
-    expect(confirmed.stderr).toContain('Send to 5491122334455 from QR (5491100000002): Hola\nIt goes out by WhatsApp and cannot be taken back. Type "yes" to go ahead:');
+    const answers = ['sí\n', 'si\n', 'S\n', 'yes\n', ' Y \n'];
+    for (const answer of answers) {
+      const confirmed = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), tty: true, stdin: answer });
+      expect(confirmed.code, `${JSON.stringify(answer)}: ${confirmed.stderr}`).toBe(0);
+      expect(confirmed.stderr).toContain('Enviar a 5491122334455 desde QR (5491100000002): Hola\nSale por WhatsApp y no se puede deshacer. Escribe "sí" para continuar:');
+    }
     const yes = await cli(['send', '5491122334455', 'Hola', '--timeout', '0', '--yes'], { fetch, cwd: tempDir() });
     expect(yes.code, yes.stderr).toBe(0);
-    expect(posts().map((c) => c.body)).toEqual([
-      { device_id: oid('dev', 4), phone: '5491122334455', text: 'Hola' },
-      { device_id: oid('dev', 4), phone: '5491122334455', text: 'Hola' },
-    ]);
+    expect(posts().map((c) => c.body)).toEqual(Array.from({ length: answers.length + 1 }, () => ({ device_id: oid('dev', 4), phone: '5491122334455', text: 'Hola' })));
   });
 
   it('send displays control characters without changing the message it sends after confirmation', async () => {
@@ -164,9 +167,9 @@ describe('first use', () => {
       return undefined;
     }).fetch();
     const message = 'Hola\nMundo';
-    const result = await cli(['send', '12025550199', '--timeout', '0', '--', message], { fetch, cwd: tempDir(), tty: true, stdin: 'yes\n' });
+    const result = await cli(['send', '12025550199', '--timeout', '0', '--', message], { fetch, cwd: tempDir(), tty: true, stdin: 'sí\n' });
     expect(result.code, result.stderr).toBe(0);
-    expect(result.stderr).toContain('from QR\\u000dLab: Hola\\u000aMundo\nIt goes out by WhatsApp');
+    expect(result.stderr).toContain('desde QR\\u000dLab: Hola\\u000aMundo\nSale por WhatsApp');
     expect(calls.filter((call) => call.method === 'POST').map((call) => call.body)).toEqual([
       { device_id: device, phone: '12025550199', text: message },
     ]);
@@ -176,10 +179,10 @@ describe('first use', () => {
     const { fetch, calls } = new FakeAccount().fetch();
     const human = await cli(['send', '5491122334455', "¡Hola, it's me!"], { fetch, cwd: tempDir(), tty: true });
     expect(human.code).toBe(2);
-    expect(human.stderr).toContain('The account has 2 numbers connected: choose one with --device <id>. Their ids:');
-    expect(human.stderr).toMatch(new RegExp(`${oid('dev', 3)} +Oficial \\(5491100000001\\) +official`));
+    expect(human.stderr).toContain('La cuenta tiene 2 números conectados: elige uno con --device <id>. Sus ids:');
+    expect(human.stderr).toMatch(new RegExp(`${oid('dev', 3)} +Oficial \\(5491100000001\\) +oficial`));
     expect(human.stderr).toMatch(new RegExp(`${oid('dev', 4)} +QR \\(5491100000002\\) +QR`));
-    expect(human.stderr).toContain(`For example: funnelchat send 5491122334455 '¡Hola, it'\\''s me!' --device ${oid('dev', 4)}`);
+    expect(human.stderr).toContain(`Por ejemplo: funnelchat send 5491122334455 '¡Hola, it'\\''s me!' --device ${oid('dev', 4)}`);
 
     const json = await cli(['--json', 'send', '5491122334455', 'Hola'], { fetch, cwd: tempDir() });
     expect(json.code).toBe(2);

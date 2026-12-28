@@ -94,8 +94,8 @@ export class ApiError extends CliError {
   /** `X-Request-Id` of the response, when it had one. */
   readonly requestId: string | undefined;
   /**
-   * The API's own `message` (in Spanish), when the error shows it: on a line of its own, quoted, never inside
-   * the CLI's sentence (in `api_message` with `--json`).
+   * The API's own `message`, when the error shows it: on a line of its own, quoted, never inside the CLI's
+   * sentence (in `api_message` with `--json`).
    */
   readonly apiMessage: string | undefined;
   /** First validation error shown in the terminal. JSON carries the full errors object. */
@@ -140,13 +140,12 @@ export class ApiError extends CliError {
 /** The hint plus the line with the id to cite, when the response had one. */
 function withRequestId(hint: string | undefined, requestId: string | undefined): string | undefined {
   if (!requestId) return hint;
-  const cite = `Request id (X-Request-Id): ${requestId}. Quote it, with the approximate time, if you report this to support.`;
+  const cite = `Id de la solicitud (X-Request-Id): ${requestId}. Cítalo, con la hora aproximada, si reportas esto a soporte.`;
   return hint ? `${hint}\n${cite}` : cite;
 }
 
 /**
- * The stable `error` codes the commands can get, in plain words (the API's own `message` is in Spanish and
- * changes by area). The exit code still comes from the status. `payment_required` is declared by the spec
+ * The stable `error` codes the commands can get, in plain words (the API's own `message` changes by area). The exit code still comes from the status. `payment_required` is declared by the spec
  * since portal v0.6.15 for most routes, those of `send` and `connect` included; the codes under "numbers,
  * Meta and the plan" and `gate_misconfigured`, since v0.6.16, mostly on routes only `funnelchat api` calls.
  * With `keepApiMessage`, the API's `message` is shown too: it says what the code alone does not (Meta's reason).
@@ -157,73 +156,73 @@ function withRequestId(hint: string | undefined, requestId: string | undefined):
 export const KNOWN_API_ERRORS: Readonly<Record<string, { message: string; hint?: string; keepApiMessage?: true; nothingDone?: true }>> = {
   // any route
   payment_required: {
-    message: 'The payment of the account or of the workspace is overdue: the API does not take calls from it until it is settled.',
-    hint: 'Settle it in the Funnelchat panel. Retrying does not help.',
+    message: 'El pago de la cuenta o del workspace está vencido: la API no acepta sus llamadas hasta que se regularice.',
+    hint: 'Regularízalo en el panel de Funnelchat. Reintentar no sirve.',
   },
   gate_misconfigured: {
-    message: 'The API is not available right now: its gate is not configured for this route.',
-    hint: 'It is a problem on Funnelchat\'s side: please report it.',
+    message: 'La API no está disponible ahora: su puerta de acceso no está configurada para esta ruta.',
+    hint: 'Es un problema del lado de Funnelchat: por favor, repórtalo.',
   },
   // numbers, Meta and the plan
-  device_not_meta: { message: 'That number is not an official one (WhatsApp Cloud API), and this needs one.', hint: 'See your numbers with `funnelchat numbers list`.' },
-  device_not_ready: { message: 'That official number is not connected to Meta yet.', hint: 'See it with `funnelchat numbers list`.' },
-  unsupported_provider: { message: 'That number does not allow this change: it depends on how it is connected.', hint: 'See its connection with `funnelchat numbers list`.' },
-  meta_error: { message: 'Meta rejected the request', keepApiMessage: true },
-  provider_error: { message: 'The WhatsApp provider did not answer.', hint: 'Try again in a few minutes.' },
-  plan_cap_reached: { message: 'Your plan\'s cap for this was reached: nothing was done', hint: 'Change the plan from the panel.', keepApiMessage: true },
-  webhooks_limit_reached: { message: 'The workspace already has 50 webhook subscriptions, the most it can have, whatever their status.', hint: 'Delete one to create another.' },
+  device_not_meta: { message: 'Ese número no es oficial (WhatsApp Cloud API), y esto necesita uno.', hint: 'Mira tus números con `funnelchat numbers list`.' },
+  device_not_ready: { message: 'Ese número oficial todavía no está conectado a Meta.', hint: 'Míralo con `funnelchat numbers list`.' },
+  unsupported_provider: { message: 'Ese número no permite este cambio: depende de cómo está conectado.', hint: 'Mira su conexión con `funnelchat numbers list`.' },
+  meta_error: { message: 'Meta rechazó la solicitud', keepApiMessage: true },
+  provider_error: { message: 'El proveedor de WhatsApp no respondió.', hint: 'Vuelve a intentarlo en unos minutos.' },
+  plan_cap_reached: { message: 'Se alcanzó el tope de tu plan para esto: no se hizo nada', hint: 'Cambia el plan desde el panel.', keepApiMessage: true },
+  webhooks_limit_reached: { message: 'El workspace ya tiene 50 suscripciones de webhook, el máximo posible, sea cual sea su estado.', hint: 'Borra una para crear otra.' },
   // send
   window_closed: {
-    message: 'WhatsApp does not let this number send free text to this contact now: on an official number, free text only goes out within 24 hours of the contact\'s last message, so the first message to a new contact has to be a template.',
-    hint: 'Nothing was sent. Ask the contact to write to you first, or send from a number connected by QR.',
+    message: 'WhatsApp no deja que este número le envíe texto libre a este contacto ahora: en un número oficial, el texto libre solo sale dentro de las 24 horas desde el último mensaje del contacto, así que el primer mensaje a un contacto nuevo tiene que ser una plantilla.',
+    hint: 'No se envió nada. Pídele al contacto que te escriba primero, o envía desde un número conectado por QR.',
   },
-  recipient_mismatch: { message: 'The phone is not the one of that contact.', hint: 'Nothing was sent.' },
-  recipient_unsupported: { message: 'That recipient is a group, a broadcast list or a channel: `send` writes to a person.', hint: 'Nothing was sent.' },
+  recipient_mismatch: { message: 'El teléfono no es el de ese contacto.', hint: 'No se envió nada.' },
+  recipient_unsupported: { message: 'Ese destinatario es un grupo, una lista de difusión o un canal: `send` le escribe a una persona.', hint: 'No se envió nada.' },
   antiblock_duplicate_content: {
-    message: 'The same text was already sent too many times to a contact that did not answer: Funnelchat stopped it to protect the number.',
-    hint: 'Nothing was sent.',
+    message: 'El mismo texto ya se envió demasiadas veces a un contacto que no respondió: Funnelchat lo frenó para proteger el número.',
+    hint: 'No se envió nada.',
   },
   antiblock_unanswered_limit: {
-    message: 'Too many messages in a row to a contact that did not answer: Funnelchat stopped it to protect the number.',
-    hint: 'Nothing was sent. Wait for the contact to answer.',
+    message: 'Demasiados mensajes seguidos a un contacto que no respondió: Funnelchat lo frenó para proteger el número.',
+    hint: 'No se envió nada. Espera a que el contacto responda.',
   },
-  device_unavailable: { message: 'The number is not connected or cannot send now.', hint: 'Nothing was sent. Check it with `funnelchat numbers list`.' },
-  not_sent: { message: 'The message could not be registered for sending.', hint: 'Nothing was sent.' },
+  device_unavailable: { message: 'El número no está conectado o no puede enviar ahora.', hint: 'No se envió nada. Revísalo con `funnelchat numbers list`.' },
+  not_sent: { message: 'No se pudo registrar el mensaje para enviarlo.', hint: 'No se envió nada.' },
   mac_lockout_24h: {
-    message: 'The account used up its monthly active contacts (MACs) and is locked for 24 hours.',
-    hint: 'Nothing was sent. Retrying does not help: see `funnelchat mac status`.',
+    message: 'La cuenta agotó sus contactos activos mensuales (MACs) y está bloqueada por 24 horas.',
+    hint: 'No se envió nada. Reintentar no sirve: mira `funnelchat mac status`.',
     nothingDone: true,
   },
-  mac_limit_reached: { message: 'The account used up its monthly active contacts (MACs).', hint: 'Nothing was sent. Retrying does not help: see `funnelchat mac status`.', nothingDone: true },
+  mac_limit_reached: { message: 'La cuenta agotó sus contactos activos mensuales (MACs).', hint: 'No se envió nada. Reintentar no sirve: mira `funnelchat mac status`.', nothingDone: true },
   // connect
-  numbers_not_included: { message: 'Your plan does not include WhatsApp numbers.', hint: 'No link was created. Change the plan from the panel.' },
-  number_limit_reached: { message: 'Every number of your plan is in use.', hint: 'No link was created. Delete a number or change the plan from the panel.' },
-  connect_not_allowed: { message: 'Only the owner of the account can connect numbers, and this key is not the owner\'s.', hint: 'No link was created.' },
-  too_many_open_links: { message: 'The account already has 20 connect links open.', hint: 'No link was created. They end when they are used or expire.' },
+  numbers_not_included: { message: 'Tu plan no incluye números de WhatsApp.', hint: 'No se creó ningún link. Cambia el plan desde el panel.' },
+  number_limit_reached: { message: 'Todos los números de tu plan están en uso.', hint: 'No se creó ningún link. Borra un número o cambia el plan desde el panel.' },
+  connect_not_allowed: { message: 'Solo el dueño de la cuenta puede conectar números, y esta clave no es del dueño.', hint: 'No se creó ningún link.' },
+  too_many_open_links: { message: 'La cuenta ya tiene 20 links de conexión abiertos.', hint: 'No se creó ningún link. Terminan cuando se usan o cuando vencen.' },
   // connect --device
-  invalid_reference_device: { message: 'That number is not one of your account\'s numbers.', hint: 'No link was created. See them with `funnelchat numbers list`.' },
+  invalid_reference_device: { message: 'Ese número no es uno de los números de tu cuenta.', hint: 'No se creó ningún link. Míralos con `funnelchat numbers list`.' },
   connection_type_mismatch: {
-    message: 'The link is not of the number\'s type: a number connected by QR reconnects by QR, and an official one through Meta.',
-    hint: 'No link was created. The number may have changed since it was listed: check it with `funnelchat numbers list` and try again.',
+    message: 'El link no es del tipo del número: un número conectado por QR se reconecta por QR, y uno oficial por Meta.',
+    hint: 'No se creó ningún link. Puede que el número haya cambiado desde que se listó: revísalo con `funnelchat numbers list` y vuelve a intentarlo.',
   },
   meta_connect_disabled: {
-    message: 'Connecting through Meta by link (an official number or a US number) is not available yet.',
-    hint: 'No link was created. A number by QR can be connected: `funnelchat connect`.',
+    message: 'Conectar por Meta con un link (un número oficial o un número de EE. UU.) todavía no está disponible.',
+    hint: 'No se creó ningún link. Sí se puede conectar un número por QR: `funnelchat connect`.',
     nothingDone: true,
   },
   // groups
-  provider_unsupported: { message: 'The number cannot do that: only a number connected by QR can follow groups.' },
+  provider_unsupported: { message: 'El número no puede hacer eso: solo un número conectado por QR puede seguir grupos.' },
   group_not_found: {
-    message: 'That group is not one of the number\'s groups (or it belongs to another workspace of the account).',
-    hint: 'List them with `funnelchat groups` and use the uid it shows.',
+    message: 'Ese grupo no es uno de los grupos del número (o es de otro workspace de la cuenta).',
+    hint: 'Lístalos con `funnelchat groups` y usa el uid que muestra.',
   },
-  device_not_found: { message: 'That number is not one of the account (or of this key\'s workspace).', hint: 'See them with `funnelchat numbers list`.' },
-  device_not_connected: { message: 'The number is not connected.', hint: 'See it with `funnelchat numbers list`.' },
-  device_not_group_admin: { message: 'The number is not an admin of that group.' },
-  unsupported_group_type: { message: 'That uid is a community or a channel, not a group.' },
-  import_permission_required: { message: 'Following a group needs the Groups and campaigns → Manage groups permission (`communities:operate`).', hint: 'Create a key with that permission.' },
-  import_rate_limited: { message: 'This number already followed 5 groups in the last minute.' },
-  import_in_progress: { message: 'That group is being imported right now.', hint: 'Try again in a few seconds.' },
+  device_not_found: { message: 'Ese número no es de la cuenta (o del workspace de esta clave).', hint: 'Míralos con `funnelchat numbers list`.' },
+  device_not_connected: { message: 'El número no está conectado.', hint: 'Míralo con `funnelchat numbers list`.' },
+  device_not_group_admin: { message: 'El número no es administrador de ese grupo.' },
+  unsupported_group_type: { message: 'Ese uid es una comunidad o un canal, no un grupo.' },
+  import_permission_required: { message: 'Seguir un grupo necesita el permiso Grupos y campañas → Administrar grupos (`communities:operate`).', hint: 'Crea una clave con ese permiso.' },
+  import_rate_limited: { message: 'Este número ya siguió 5 grupos en el último minuto.' },
+  import_in_progress: { message: 'Ese grupo se está importando en este momento.', hint: 'Vuelve a intentarlo en unos segundos.' },
 };
 
 /**
@@ -248,49 +247,49 @@ function describe(
   fieldErrors: FieldErrors | undefined,
 ): { exitCode: ExitCodeValue; message: string; hint?: string; quote?: true; fieldDetail?: string } {
   const where = `${init.method} ${init.route}`;
-  // The API's `message` is in Spanish: it never goes inside the CLI's English sentence, but on a line of its own.
+  // The API's `message` never goes inside the CLI's sentence, but on a line of its own.
   const quote = apiMessage ? { quote: true as const } : {};
   const { status } = init;
   if (status === 401) {
     return {
       exitCode: ExitCode.AUTH,
-      message: `The API rejected the key (401 on ${where}).`,
+      message: `La API rechazó la clave (401 en ${where}).`,
       ...quote,
-      hint: 'Check that the key is complete (with the `<id>|` at the start) and still active, and run `funnelchat login` again.',
+      hint: 'Revisa que la clave esté completa (con el `<id>|` al principio) y siga activa, y vuelve a ejecutar `funnelchat login`.',
     };
   }
   const known = apiCode !== undefined && Object.hasOwn(KNOWN_API_ERRORS, apiCode) ? KNOWN_API_ERRORS[apiCode] : undefined;
   if (known) {
-    const message = `${known.message} (${status} ${apiCode} on ${where})${known.keepApiMessage ? '.' : ''}`;
+    const message = `${known.message} (${status} ${apiCode} en ${where})${known.keepApiMessage ? '.' : ''}`;
     return { exitCode: exitCodeOf(status), message, ...(known.hint ? { hint: known.hint } : {}), ...(known.keepApiMessage ? quote : {}) };
   }
   if (status === 403) {
-    const permission = init.permission ? ` This route needs \`${init.permission}\`.` : '';
+    const permission = init.permission ? ` Esta ruta necesita \`${init.permission}\`.` : '';
     return {
       exitCode: ExitCode.AUTH,
-      message: `The key cannot use ${where} (403${apiCode ? ` ${apiCode}` : ''}).`,
+      message: `La clave no puede usar ${where} (403${apiCode ? ` ${apiCode}` : ''}).`,
       ...quote,
-      hint: apiCode === 'route_not_available' ? 'No key enables it for now.' : `Create a key with the missing permission.${permission}`,
+      hint: apiCode === 'route_not_available' ? 'Por ahora ninguna clave la habilita.' : `Crea una clave con el permiso que falta.${permission}`,
     };
   }
   if (status === 404 && apiCode === 'route_not_found') {
     return {
       exitCode: ExitCode.NOT_FOUND,
-      message: `The route does not exist in the API (404 route_not_found on ${where}).`,
-      hint: 'The CLI only calls routes of the API reference: check that the base URL is the public API\'s (https://api.funnelchat.com) and that you have the latest version of the CLI.',
+      message: `La ruta no existe en la API (404 route_not_found en ${where}).`,
+      hint: 'La CLI solo llama a rutas de la referencia de la API: revisa que la URL base sea la de la API pública (https://api.funnelchat.com) y que tengas la última versión de la CLI.',
     };
   }
   if (status === 404) {
-    return { exitCode: ExitCode.NOT_FOUND, message: `Not found in your account (404 on ${where}).`, ...quote };
+    return { exitCode: ExitCode.NOT_FOUND, message: `No existe en tu cuenta (404 en ${where}).`, ...quote };
   }
   if (status === 429) {
-    return { exitCode: ExitCode.RATE_LIMITED, message: `The API asked to wait (429${apiCode ? ` ${apiCode}` : ''} on ${where}).`, ...quote };
+    return { exitCode: ExitCode.RATE_LIMITED, message: `La API pidió esperar (429${apiCode ? ` ${apiCode}` : ''} en ${where}).`, ...quote };
   }
   if (status === 422 && fieldErrors) {
     const first = Object.entries(fieldErrors)[0];
     return {
       exitCode: ExitCode.API,
-      message: `The API did not accept the request (422 on ${where}).`,
+      message: `La API no aceptó la solicitud (422 en ${where}).`,
       ...quote,
       ...(first ? { fieldDetail: `${first[0]}: ${first[1]?.[0] ?? ''}` } : {}),
     };
@@ -298,30 +297,30 @@ function describe(
   if (status === 500 && apiCode === 'edge_misconfigured') {
     return {
       exitCode: ExitCode.API,
-      message: `The API is not available right now (500 edge_misconfigured on ${where}): the API's entry point is not configured to reach this area.`,
-      hint: 'It is a problem on Funnelchat\'s side: please report it.',
+      message: `La API no está disponible ahora (500 edge_misconfigured en ${where}): la entrada de la API no está configurada para llegar a esta área.`,
+      hint: 'Es un problema del lado de Funnelchat: por favor, repórtalo.',
     };
   }
   if (status === 502 && apiCode === 'origin_unreachable') {
     return {
       exitCode: ExitCode.API,
-      message: `The API is not available right now (502 origin_unreachable on ${where}): the API's entry point could not reach the area that serves the route.`,
-      hint: 'Try again in a few minutes; if it persists, please report it.',
+      message: `La API no está disponible ahora (502 origin_unreachable en ${where}): la entrada de la API no pudo llegar al área que atiende la ruta.`,
+      hint: 'Vuelve a intentarlo en unos minutos; si sigue pasando, por favor, repórtalo.',
     };
   }
-  return { exitCode: ExitCode.API, message: `The API answered ${status}${apiCode ? ` ${apiCode}` : ''} on ${where}.`, ...quote };
+  return { exitCode: ExitCode.API, message: `La API respondió ${status}${apiCode ? ` ${apiCode}` : ''} en ${where}.`, ...quote };
 }
 
 /** The request never got an answer: DNS, connection refused, reset, TLS, timeout. */
 export class ConnectionError extends CliError {
   constructor(message: string, cause?: unknown) {
-    super(message, { exitCode: ExitCode.API, code: 'connection_error', hint: 'Check your connection and the base URL, and try again.', cause });
+    super(message, { exitCode: ExitCode.API, code: 'connection_error', hint: 'Revisa tu conexión y la URL base, y vuelve a intentarlo.', cause });
   }
 }
 
 export class InterruptedError extends CliError {
   constructor() {
-    super('Interrupted.', { exitCode: ExitCode.INTERRUPTED, code: 'interrupted' });
+    super('Interrumpido.', { exitCode: ExitCode.INTERRUPTED, code: 'interrupted' });
   }
 }
 

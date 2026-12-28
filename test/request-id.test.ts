@@ -6,7 +6,7 @@ describe('X-Request-Id', () => {
     const account = new FakeAccount().hook((r) => (r.path === '/api/v1/me' ? { status: 403, body: { error: 'permission_denied', message: 'Sin permiso.' } } : undefined));
     const human = await cli(['whoami'], { fetch: account.fetch().fetch, cwd: tempDir() });
     expect(human.code).toBe(3);
-    expect(human.stderr).toContain(`Request id (X-Request-Id): ${requestIdOf(1)}`);
+    expect(human.stderr).toContain(`Id de la solicitud (X-Request-Id): ${requestIdOf(1)}`);
 
     const json = await cli(['--json', 'whoami'], { fetch: new FakeAccount().hook(() => ({ status: 401, body: { error: 'unauthenticated' } })).fetch().fetch, cwd: tempDir() });
     expect(JSON.parse(json.stderr).error).toMatchObject({ code: 'unauthenticated', request_id: requestIdOf(1), exit_code: 3 });
@@ -39,7 +39,7 @@ describe("the API entry's own errors", () => {
     expect(result.code).toBe(6);
     expect(calls).toHaveLength(1);
     expect(result.stderr).toContain('500 edge_misconfigured');
-    expect(result.stderr).toContain('please report it');
+    expect(result.stderr).toContain('por favor, repórtalo');
     expect(result.stderr).toContain(requestIdOf(1));
   });
 
@@ -49,8 +49,8 @@ describe("the API entry's own errors", () => {
     const result = await cli(['mac', 'status'], { fetch, cwd: tempDir() });
     expect(result.code).toBe(6);
     expect(calls).toHaveLength(1);
-    expect(result.stderr).toContain('its gate is not configured for this route. (500 gate_misconfigured');
-    expect(result.stderr).toContain('please report it');
+    expect(result.stderr).toContain('su puerta de acceso no está configurada para esta ruta. (500 gate_misconfigured');
+    expect(result.stderr).toContain('por favor, repórtalo');
   });
 
   it('502 origin_unreachable is retried with backoff, like any 5xx of a read', async () => {
@@ -76,33 +76,33 @@ describe("the API entry's own errors", () => {
     const account = new FakeAccount().hook(() => ({ status: 404, body: { error: 'route_not_found', message: 'La ruta no existe en la API.' } }));
     const result = await cli(['mac', 'status'], { fetch: account.fetch().fetch, cwd: tempDir() });
     expect(result.code).toBe(4);
-    expect(result.stderr).toContain('The route does not exist in the API');
-    expect(result.stderr).not.toContain('Not found in your account');
+    expect(result.stderr).toContain('La ruta no existe en la API');
+    expect(result.stderr).not.toContain('No existe en tu cuenta');
   });
 
   it('meta_error keeps Meta\'s reason, which the code alone does not say', async () => {
     const account = new FakeAccount().hook(() => ({ status: 400, body: { error: 'meta_error', message: 'El nombre de usuario ya está tomado.' } }));
     const result = await cli(['mac', 'status'], { fetch: account.fetch().fetch, cwd: tempDir() });
     expect(result.code).toBe(6);
-    expect(result.stderr).toContain('error: Meta rejected the request (400 meta_error on GET /api/v1/mac/status).\n  "El nombre de usuario ya está tomado."\n');
+    expect(result.stderr).toContain('error: Meta rechazó la solicitud (400 meta_error en GET /api/v1/mac/status).\n  "El nombre de usuario ya está tomado."\n');
   });
 
-  it('the API\'s message, in Spanish, goes on a line of its own and never inside the CLI\'s sentence', async () => {
+  it('the API\'s message goes on a line of its own and never inside the CLI\'s sentence', async () => {
     const rejected = () => new FakeAccount().hook(() => ({ status: 401, body: { error: 'unauthenticated', message: 'Falta la API key o no es válida.' } }));
     const human = await cli(['whoami'], { fetch: rejected().fetch().fetch, cwd: tempDir() });
     expect(human.code).toBe(3);
-    expect(human.stderr).toContain('error: The API rejected the key (401 on GET /api/v1/me).\n  "Falta la API key o no es válida."\n  Check that the key');
+    expect(human.stderr).toContain('error: La API rechazó la clave (401 en GET /api/v1/me).\n  "Falta la API key o no es válida."\n  Revisa que la clave');
     expect(human.stderr).not.toContain('): Falta');
 
     const json = await cli(['--json', 'whoami'], { fetch: rejected().fetch().fetch, cwd: tempDir() });
     expect(JSON.parse(json.stderr).error).toMatchObject({
       code: 'unauthenticated',
-      message: 'The API rejected the key (401 on GET /api/v1/me).',
+      message: 'La API rechazó la clave (401 en GET /api/v1/me).',
       api_message: 'Falta la API key o no es válida.',
     });
 
     const forbidden = await cli(['--json', 'mac', 'status'], { fetch: new FakeAccount().hook(() => ({ status: 403, body: { error: 'permission_denied', message: 'Falta conversations:read.' } })).fetch().fetch, cwd: tempDir() });
-    expect(JSON.parse(forbidden.stderr).error).toMatchObject({ message: 'The key cannot use GET /api/v1/mac/status (403 permission_denied).', api_message: 'Falta conversations:read.' });
+    expect(JSON.parse(forbidden.stderr).error).toMatchObject({ message: 'La clave no puede usar GET /api/v1/mac/status (403 permission_denied).', api_message: 'Falta conversations:read.' });
   });
 
   it('keeps 422 validation details outside the CLI message', async () => {
@@ -114,12 +114,12 @@ describe("the API entry's own errors", () => {
     const human = await cli(['mac', 'status'], { fetch: invalid().fetch().fetch, cwd: tempDir() });
     expect(human.code).toBe(6);
     expect(human.stderr).toContain(
-      'error: The API did not accept the request (422 on GET /api/v1/mac/status).\n  "El pedido no es válido."\n  name: El nombre es obligatorio.\n',
+      'error: La API no aceptó la solicitud (422 en GET /api/v1/mac/status).\n  "El pedido no es válido."\n  name: El nombre es obligatorio.\n',
     );
 
     const json = await cli(['--json', 'mac', 'status'], { fetch: invalid().fetch().fetch, cwd: tempDir() });
     expect(JSON.parse(json.stderr).error).toMatchObject({
-      message: 'The API did not accept the request (422 on GET /api/v1/mac/status).',
+      message: 'La API no aceptó la solicitud (422 en GET /api/v1/mac/status).',
       api_message: 'El pedido no es válido.',
       errors,
     });
@@ -130,7 +130,7 @@ describe("the API entry's own errors", () => {
     const result = await cli(['--json', 'mac', 'status'], { fetch: account.fetch().fetch, cwd: tempDir() });
     expect(result.code).toBe(5);
     const error = JSON.parse(result.stderr).error;
-    expect(error.message).toMatch(/^The API asked to wait \(429 rate_limited on GET \/api\/v1\/mac\/status\)\. The API asks to wait /);
+    expect(error.message).toMatch(/^La API pidió esperar \(429 rate_limited en GET \/api\/v1\/mac\/status\)\. La API pide esperar /);
     expect(error.api_message).toBe('Demasiadas solicitudes.');
   });
 
@@ -142,7 +142,7 @@ describe("the API entry's own errors", () => {
     expect(calls).toHaveLength(1);
     const error = JSON.parse(result.stderr).error;
     expect(error).toMatchObject({ code: 'payment_required', status: 402, exit_code: 6 });
-    expect(error.message).toContain('of the workspace is overdue');
-    expect(error.hint).toContain('Funnelchat panel');
+    expect(error.message).toContain('del workspace está vencido');
+    expect(error.hint).toContain('panel de Funnelchat');
   });
 });

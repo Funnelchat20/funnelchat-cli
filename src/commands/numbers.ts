@@ -16,6 +16,7 @@ import { routes } from '../generated/routes.js';
 import type { Context } from '../context.js';
 import { table } from '../output.js';
 import { idList, opaqueId } from './common.js';
+import { formatCount } from './export-common.js';
 
 /** `provider` of a number (WhatsAppProviderEnum in accounts): 2 is the official WhatsApp Cloud API, the rest connect by QR. */
 const OFFICIAL_PROVIDER = 2;
@@ -23,10 +24,10 @@ const OFFICIAL_PROVIDER = 2;
 export type Capability = 'contacts' | 'conversations' | 'templates' | 'health';
 
 const CAPABILITY_LABELS: Record<Capability, string> = {
-  contacts: 'contacts',
-  conversations: 'conversations',
-  templates: 'templates',
-  health: 'health and limit',
+  contacts: 'contactos',
+  conversations: 'conversaciones',
+  templates: 'plantillas',
+  health: 'salud y límite',
 };
 
 /**
@@ -58,7 +59,7 @@ export function deviceLabel(device: Record<string, unknown>): string {
   const alias = typeof device.alias === 'string' && device.alias !== '' ? device.alias : null;
   const number = typeof device.number === 'string' && device.number !== '' ? device.number : null;
   if (alias && number) return `${alias} (${number})`;
-  return alias ?? number ?? `number ${String(device.id)}`;
+  return alias ?? number ?? `número ${String(device.id)}`;
 }
 
 export interface PickedDevice {
@@ -85,28 +86,29 @@ export async function pickDevice(ctx: Context, flag: string | undefined, options
     devices = await listDevices(ctx);
   } catch (error) {
     if (error instanceof ApiError && error.status === 403) {
-      error.hint = [error.hint, 'Or choose the number with --device <id>: without it the CLI lists your numbers, which needs accounts:read.'].filter(Boolean).join('\n');
+      error.hint = [error.hint, 'O elige el número con --device <id>: sin esa opción la CLI lista tus números, y eso necesita accounts:read.'].filter(Boolean).join('\n');
     }
     throw error;
   }
-  const kind = options.qrOnly ? 'connected by QR' : 'connected';
+  const kind = options.qrOnly ? 'conectado por QR' : 'conectado';
+  const kinds = options.qrOnly ? 'conectados por QR' : 'conectados';
   const candidates = devices.filter((d) => isConnected(d) && (!options.qrOnly || connectionOf(d) === 'qr'));
   const [only] = candidates;
   if (candidates.length === 1 && only) return { id: String(only.id), device: only };
   if (candidates.length === 0) {
-    throw new CliError(`The account has no number ${kind}.`, {
+    throw new CliError(`La cuenta no tiene ningún número ${kind}.`, {
       exitCode: ExitCode.NOT_FOUND,
       code: 'no_connected_number',
-      hint: `Connect one with \`funnelchat connect\`, or choose one with --device <id> (\`funnelchat numbers list\` shows them).`,
+      hint: `Conecta uno con \`funnelchat connect\`, o elige uno con --device <id> (\`funnelchat numbers list\` los muestra).`,
     });
   }
-  const rows = candidates.map((d) => [String(d.id), deviceLabel(d), connectionOf(d) === 'official' ? 'official' : 'QR']);
+  const rows = candidates.map((d) => [String(d.id), deviceLabel(d), connectionOf(d) === 'official' ? 'oficial' : 'QR']);
   // The example uses a number by QR when there is one: free text reaches anyone from it, with no 24-hour window.
   const first = String((candidates.find((d) => connectionOf(d) === 'qr') ?? candidates[0])?.id ?? '<id>');
-  throw new CliError(`The account has ${candidates.length} numbers ${kind}: choose one with --device <id>. Their ids:`, {
+  throw new CliError(`La cuenta tiene ${candidates.length} números ${kinds}: elige uno con --device <id>. Sus ids:`, {
     exitCode: ExitCode.USAGE,
     code: 'device_required',
-    hint: [...table(['id', 'number', 'connection'], rows), '', `For example: ${options.retry ? options.retry(first) : `--device ${first}`}`].join('\n'),
+    hint: [...table(['id', 'número', 'conexión'], rows), '', `Por ejemplo: ${options.retry ? options.retry(first) : `--device ${first}`}`].join('\n'),
     details: { numbers: candidates.map((d) => ({ id: String(d.id), alias: d.alias ?? null, number: d.number ?? null, connection: connectionOf(d) })) },
   });
 }
@@ -120,15 +122,15 @@ export async function numbersList(ctx: Context): Promise<void> {
   }));
   ctx.out.result({ numbers: rows }, () =>
     rows.length === 0
-      ? 'The account has no numbers.'
+      ? 'La cuenta no tiene números.'
       : table(
-          ['id', 'alias', 'number', 'connection', 'connected', 'health', 'what the CLI reads'],
+          ['id', 'alias', 'número', 'conexión', 'conectado', 'salud', 'lo que lee la CLI'],
           rows.map((d) => [
             String(d.id),
             d.alias as string,
             d.number as string,
-            d.connection === 'official' ? 'official' : 'QR',
-            Number(d.connected) === 1 ? 'yes' : 'no',
+            d.connection === 'official' ? 'oficial' : 'QR',
+            Number(d.connected) === 1 ? 'sí' : 'no',
             isRecord(d.health) ? String(d.health.state ?? '-') : null,
             d.cli_capabilities.map((c) => CAPABILITY_LABELS[c]).join(', '),
           ]),
@@ -138,14 +140,14 @@ export async function numbersList(ctx: Context): Promise<void> {
 
 export async function numbersHealth(ctx: Context, ids: string[]): Promise<void> {
   let targets: { id: string; label: string }[];
-  const wanted = idList(ids, 'number', 'dev');
+  const wanted = idList(ids, 'cada número', 'dev');
   if (wanted.length) {
     targets = wanted.map((id) => ({ id, label: String(id) }));
   } else {
     const devices = (await listDevices(ctx)).filter((d) => connectionOf(d) === 'official');
     targets = devices.map((d) => ({ id: String(d.id), label: String(d.alias || d.number || d.id) }));
     if (targets.length === 0) {
-      ctx.out.result({ numbers: [] }, () => 'The account has no official numbers: health and limit exist only for the official WhatsApp API.');
+      ctx.out.result({ numbers: [] }, () => 'La cuenta no tiene números oficiales: la salud y el límite existen solo para la API oficial de WhatsApp.');
       return;
     }
   }
@@ -166,19 +168,19 @@ export async function numbersHealth(ctx: Context, ids: string[]): Promise<void> 
 
   ctx.out.result({ numbers: results }, () =>
     table(
-      ['id', 'state', 'quality', 'limit', 'per day', 'throughput', 'updated', 'stale'],
+      ['id', 'estado', 'calidad', 'límite', 'por día', 'throughput', 'actualizado', 'desactualizado'],
       results.map((r) => {
-        if (r.error === 'device_not_meta') return [String(r.device_id), 'not an official number', null, null, null, null, null, null];
+        if (r.error === 'device_not_meta') return [String(r.device_id), 'no es un número oficial', null, null, null, null, null, null];
         const h = isRecord(r.health) ? r.health : {};
         return [
           r.device_id as number,
           str(h.state),
           str(h.quality_level),
           str(h.messaging_limit_tier),
-          h.messaging_limit_per_day === null || h.messaging_limit_per_day === undefined ? 'no limit reported' : Number(h.messaging_limit_per_day).toLocaleString('en-US'),
+          h.messaging_limit_per_day === null || h.messaging_limit_per_day === undefined ? 'sin límite informado' : formatCount(Number(h.messaging_limit_per_day)),
           str(r.throughput_level),
           str(h.last_fetched_at),
-          h.stale === true ? 'yes' : h.stale === false ? 'no' : null,
+          h.stale === true ? 'sí' : h.stale === false ? 'no' : null,
         ];
       }),
     ),

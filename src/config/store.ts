@@ -51,10 +51,10 @@ export function loadConfig(env: Record<string, string | undefined>): LoadedConfi
   try {
     parsed = JSON.parse(readFileSync(path, 'utf8'));
   } catch (cause) {
-    throw new CliError(`Could not read the configuration file ${path}: it is not valid JSON.`, {
+    throw new CliError(`No se pudo leer el archivo de configuración ${path}: no es un JSON válido.`, {
       exitCode: ExitCode.USAGE,
       code: 'config_unreadable',
-      hint: 'Fix it or delete it and run `funnelchat login` again.',
+      hint: 'Corrígelo o bórralo y vuelve a ejecutar `funnelchat login`.',
       cause,
     });
   }

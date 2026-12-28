@@ -406,9 +406,9 @@ function operationParams(spec, pathItem, operation, pagination, listing) {
     declared.add(name);
   };
   // What the listing note (`x-fc-listing`) and the shape of the answer say, when the parameters do not.
-  for (const name of listing?.size_params ?? []) synthetic(name, 'integer', `Items per page${listing.per_page_max ? `, up to ${listing.per_page_max}` : ''}.`);
-  if (pagination === 'page') synthetic('page', 'integer', 'Page number.');
-  if (pagination === 'cursor') synthetic('cursor', 'string', 'The cursor of the page, from the `next_cursor` of the previous one.');
+  for (const name of listing?.size_params ?? []) synthetic(name, 'integer', `Elementos por página${listing.per_page_max ? `, hasta ${listing.per_page_max}` : ''}.`);
+  if (pagination === 'page') synthetic('page', 'integer', 'Número de página.');
+  if (pagination === 'cursor') synthetic('cursor', 'string', 'El cursor de la página, del `next_cursor` de la anterior.');
 
   const taken = new Map();
   for (const p of params) {

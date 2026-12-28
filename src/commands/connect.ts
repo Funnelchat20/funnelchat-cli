@@ -39,7 +39,7 @@ export interface ConnectFlags {
 }
 
 /** Why a link through Meta is not offered, and what to do instead. */
-const META_UNAVAILABLE_HINT = 'No link was created. Connecting through Meta by link is not available yet; a number by QR is: `funnelchat connect`.';
+const META_UNAVAILABLE_HINT = 'No se creó ningún link. Conectar por Meta con un link todavía no está disponible; un número por QR sí: `funnelchat connect`.';
 
 export const CONNECT_TIMEOUT_SECONDS = 15 * 60;
 const POLL_MS = 5_000;
@@ -62,23 +62,23 @@ interface LinkPlan {
   target: Record<string, unknown> | null;
 }
 
-const SECRET = 'Whoever has the link can connect a number to your account: do not share it.';
+const SECRET = 'Quien tenga el link puede conectar un número a tu cuenta: no lo compartas.';
 
 function expiry(link: LinkInfo): string {
-  return typeof link.expires_at === 'string' ? ` and expires at ${link.expires_at}` : '';
+  return typeof link.expires_at === 'string' ? ` y vence el ${link.expires_at}` : '';
 }
 
 const QR_PLAN: LinkPlan = {
   body: { type: 'qr' },
   instructions: (link) => [
-    'Open this link, tap the button and scan the QR code with WhatsApp on the phone you are connecting (Linked devices → Link a device):',
+    'Abre este link, toca el botón y escanea el código QR con WhatsApp en el teléfono que estás conectando (Dispositivos vinculados → Vincular un dispositivo):',
     '',
     `  ${link.url}`,
     '',
-    `It works once${expiry(link)}; after tapping the button there are 10 minutes to scan the QR.`,
+    `Sirve una sola vez${expiry(link)}; después de tocar el botón hay 10 minutos para escanear el QR.`,
     SECRET,
   ],
-  timeoutHint: 'If the QR was not scanned within 10 minutes of tapping the button, the link failed: run `funnelchat connect` again.',
+  timeoutHint: 'Si el QR no se escaneó dentro de los 10 minutos desde que se tocó el botón, el link falló: vuelve a ejecutar `funnelchat connect`.',
   target: null,
 };
 
@@ -87,33 +87,33 @@ function reconnectPlan(device: Record<string, unknown>): LinkPlan {
   const id = String(device.id);
   const label = deviceLabel(device);
   if (connectionOf(device) !== 'qr') {
-    throw new CliError(`${label}, id ${id}, is an official number: it reconnects through Meta, and that is not available by link yet.`, {
+    throw new CliError(`${label}, id ${id}, es un número oficial: se reconecta por Meta, y eso todavía no está disponible con un link.`, {
       exitCode: ExitCode.USAGE,
       code: 'meta_connect_unavailable',
-      hint: 'No link was created. Reconnect it from your Funnelchat account.',
+      hint: 'No se creó ningún link. Reconéctalo desde tu cuenta de Funnelchat.',
       details: { device_id: id },
     });
   }
-  const reconnects = `It reconnects number ${id}: it does not add a new one.`;
-  const secret = 'Whoever has the link can connect a phone to that number of your account: do not share it.';
+  const reconnects = `Reconecta el número ${id}: no agrega uno nuevo.`;
+  const secret = 'Quien tenga el link puede conectar un teléfono a ese número de tu cuenta: no lo compartas.';
   return {
     body: { type: 'qr', device_id: id },
     instructions: (link) => [
-      `Open this link, tap the button and scan the QR code with WhatsApp on the phone of ${label} (Linked devices → Link a device):`,
+      `Abre este link, toca el botón y escanea el código QR con WhatsApp en el teléfono de ${label} (Dispositivos vinculados → Vincular un dispositivo):`,
       '',
       `  ${link.url}`,
       '',
-      `It works once${expiry(link)}; after tapping the button there are 10 minutes to scan the QR. ${reconnects}`,
+      `Sirve una sola vez${expiry(link)}; después de tocar el botón hay 10 minutos para escanear el QR. ${reconnects}`,
       secret,
     ],
-    timeoutHint: `If the QR was not scanned within 10 minutes of tapping the button, the link failed: run \`funnelchat connect --device ${id}\` again.`,
+    timeoutHint: `Si el QR no se escaneó dentro de los 10 minutos desde que se tocó el botón, el link falló: vuelve a ejecutar \`funnelchat connect --device ${id}\`.`,
     target: device,
   };
 }
 
 export async function connect(ctx: Context, flags: ConnectFlags): Promise<void> {
   if (flags.usNumber) {
-    throw new CliError('A US number by link is not available yet.', { exitCode: ExitCode.USAGE, code: 'meta_connect_unavailable', hint: META_UNAVAILABLE_HINT });
+    throw new CliError('Un número de EE. UU. con un link todavía no está disponible.', { exitCode: ExitCode.USAGE, code: 'meta_connect_unavailable', hint: META_UNAVAILABLE_HINT });
   }
   const deviceId = flags.device === undefined ? null : opaqueId(flags.device, '--device', 'dev');
   const wait = flags.wait !== false;
@@ -130,17 +130,17 @@ export async function connect(ctx: Context, flags: ConnectFlags): Promise<void> 
   if (deviceId !== null) {
     const device = before.find((d) => String(d.id) === deviceId);
     if (!device) {
-      throw new CliError(`Number ${deviceId} is not one of your account's numbers.`, {
+      throw new CliError(`El número ${deviceId} no es uno de los números de tu cuenta.`, {
         exitCode: ExitCode.NOT_FOUND,
         code: 'device_not_found',
-        hint: 'No link was created. See your numbers and their ids with `funnelchat numbers list`.',
+        hint: 'No se creó ningún link. Mira tus números y sus ids con `funnelchat numbers list`.',
         details: { device_id: deviceId },
       });
     }
     if (isConnected(device)) {
       ctx.out.result({ link: null, device, already_connected: true }, () => [
-        `${deviceLabel(device)}, id ${deviceId}, is already connected: there is nothing to reconnect and no link was created.`,
-        `Send a message: funnelchat send <phone> "Hello from Funnelchat" --device ${deviceId}`,
+        `${deviceLabel(device)}, id ${deviceId}, ya está conectado: no hay nada que reconectar y no se creó ningún link.`,
+        `Envía un mensaje: funnelchat send <teléfono> "Hola desde Funnelchat" --device ${deviceId}`,
       ]);
       return;
     }
@@ -152,10 +152,10 @@ export async function connect(ctx: Context, flags: ConnectFlags): Promise<void> 
   const body = await client.post(routes.connectLinkCreate, { body: plan.body });
   const data = isRecord(body) && isRecord(body.data) ? body.data : isRecord(body) ? body : {};
   if (typeof data.url !== 'string' || data.url === '') {
-    throw new CliError('The API created the connect link but did not return its URL.', {
+    throw new CliError('La API creó el link de conexión, pero no devolvió su URL.', {
       exitCode: ExitCode.API,
       code: 'connect_link_without_url',
-      hint: 'Please report it. The link ends on its own when it expires.',
+      hint: 'Por favor, repórtalo. El link termina solo cuando vence.',
       details: { connect_link_id: data.id ?? null },
     });
   }
@@ -164,18 +164,18 @@ export async function connect(ctx: Context, flags: ConnectFlags): Promise<void> 
   const result = plan.target ? { link, device: plan.target } : { link };
 
   if (!wait) {
-    ctx.out.result(result, () => [...instructions, '', 'Once it is connected, `funnelchat numbers list` shows it.']);
+    ctx.out.result(result, () => [...instructions, '', 'Cuando esté conectado, `funnelchat numbers list` lo muestra.']);
     return;
   }
 
   ctx.out.prompt(instructions);
-  ctx.out.progress('\nWaiting for the number to connect… (Ctrl+C to stop)');
+  ctx.out.progress('\nEsperando a que el número se conecte… (Ctrl+C para detener)');
   const deadline = ctx.io.clock() + timeout * 1000;
   try {
     for (;;) {
       const left = deadline - ctx.io.clock();
       if (left <= 0) {
-        throw new CliError(`No number connected within ${timeout} s.`, {
+        throw new CliError(`Ningún número se conectó en ${timeout} s.`, {
           exitCode: ExitCode.TIMEOUT,
           code: 'connect_timeout',
           hint: plan.timeoutHint,
@@ -194,8 +194,8 @@ export async function connect(ctx: Context, flags: ConnectFlags): Promise<void> 
         const found = device;
         const several = devices.filter(isConnected).length > 1;
         ctx.out.result({ link, device: found }, () => [
-          `${plan.target ? 'Reconnected' : 'Connected'}: ${deviceLabel(found)}, id ${String(found.id)}.`,
-          `Send a first message: funnelchat send <phone> "Hello from Funnelchat"${several ? ` --device ${String(found.id)}` : ''}`,
+          `${plan.target ? 'Reconectado' : 'Conectado'}: ${deviceLabel(found)}, id ${String(found.id)}.`,
+          `Envía un primer mensaje: funnelchat send <teléfono> "Hola desde Funnelchat"${several ? ` --device ${String(found.id)}` : ''}`,
         ]);
         return;
       }
@@ -207,8 +207,8 @@ export async function connect(ctx: Context, flags: ConnectFlags): Promise<void> 
 
 /** An interrupted or failed wait: the link may still be used, and how to see the result. */
 function stillOpen(error: unknown, link: LinkInfo): CliError {
-  const cliError = error instanceof InterruptedError ? new CliError('Stopped waiting for the number (Ctrl+C).', { exitCode: ExitCode.INTERRUPTED, code: 'interrupted' }) : toCliError(error);
-  const open = `${typeof link.expires_at === 'string' ? `The link stays usable until ${link.expires_at}` : 'The link stays usable until it expires'}: once the number connects, \`funnelchat numbers list\` shows it.`;
+  const cliError = error instanceof InterruptedError ? new CliError('Se dejó de esperar al número (Ctrl+C).', { exitCode: ExitCode.INTERRUPTED, code: 'interrupted' }) : toCliError(error);
+  const open = `${typeof link.expires_at === 'string' ? `El link se puede seguir usando hasta el ${link.expires_at}` : 'El link se puede seguir usando hasta que venza'}: cuando el número se conecte, \`funnelchat numbers list\` lo muestra.`;
   cliError.hint = [cliError.hint, open].filter(Boolean).join('\n');
   cliError.details.connect_link_id = link.id;
   return cliError;
