@@ -4,7 +4,7 @@ import { InterruptedError, usageError } from '../errors.js';
 
 /** `--timeout`: whole seconds, from 0 up to a day. */
 export function seconds(value: string, flag: string): number {
-  if (!/^\d+$/.test(value) || Number(value) > 86_400) throw usageError(`${flag} must be a whole number of seconds, from 0 to 86400: ${value}`);
+  if (!/^\d+$/.test(value) || Number(value) > 86_400) throw usageError(`${flag} debe ser una cantidad entera de segundos, de 0 a 86400: ${value}`);
   return Number(value);
 }
 
@@ -21,7 +21,7 @@ export async function pause(ctx: Context, ms: number): Promise<void> {
 
 export function positiveInt(value: string, flag: string): number {
   if (!/^\d+$/.test(value) || Number(value) < 1 || !Number.isSafeInteger(Number(value))) {
-    throw usageError(`${flag} must be a positive integer: ${value}`);
+    throw usageError(`${flag} debe ser un entero positivo: ${value}`);
   }
   return Number(value);
 }
@@ -36,7 +36,7 @@ export type IdPrefix = 'dev' | 'ctc' | 'tag';
 export function opaqueId(value: string, flag: string, prefix: IdPrefix): string {
   const trimmed = value.trim();
   if (!new RegExp(`^${prefix}_[A-Za-z0-9]{23}$`).test(trimmed)) {
-    throw usageError(`${flag} must be an id like ${prefix}_ followed by 23 letters or digits (${prefix}_ABsza6Ialu1BCUyPFZ8WJvV): ${value}`);
+    throw usageError(`${flag} debe ser un id como ${prefix}_ seguido de 23 letras o dígitos (${prefix}_ABsza6Ialu1BCUyPFZ8WJvV): ${value}`);
   }
   return trimmed;
 }

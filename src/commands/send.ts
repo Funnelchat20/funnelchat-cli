@@ -36,7 +36,7 @@ const MAX_POLL_MS = 10_000;
 export function normalizePhone(value: string): string {
   const digits = value.trim().replace(/^\+/, '').replace(/[\s\-.()]/g, '');
   if (!/^\d{7,15}$/.test(digits)) {
-    throw usageError(`The phone must have the country code and only digits, for example 5491122334455: ${value}`);
+    throw usageError(`El teléfono debe tener el código de país y solo dígitos, por ejemplo 5491122334455: ${value}`);
   }
   return digits;
 }
@@ -56,19 +56,21 @@ function messageOf(body: unknown): Record<string, unknown> | null {
 
 const statusOf = (message: Record<string, unknown>): string | null => (typeof message.status === 'string' ? message.status : null);
 const isFinal = (status: string | null): boolean => status === null || status === 'read' || status === 'failed';
-const shown = (status: string | null): string => status ?? 'unknown';
+/** A status in words, for people: `--json` keeps the API's value (`queued`, `sent`…). */
+const STATUS_WORDS: Record<string, string> = { queued: 'en cola', sent: 'enviado', delivered: 'entregado', read: 'leído', failed: 'falló' };
+const shown = (status: string | null): string => (status === null ? 'desconocido' : (STATUS_WORDS[status] ?? status));
 
 export async function send(ctx: Context, phoneArg: string, words: string[], flags: SendFlags): Promise<void> {
   const phone = normalizePhone(phoneArg);
   const text = words.join(' ');
-  if (text.trim() === '') throw usageError('The message has no text.');
+  if (text.trim() === '') throw usageError('El mensaje no tiene texto.');
   const timeout = flags.timeout === undefined ? SEND_TIMEOUT_SECONDS : seconds(flags.timeout, '--timeout');
   const picked = await pickDevice(ctx, flags.device, { qrOnly: false, retry: (id) => `funnelchat send ${phone} ${shellQuote(text)} --device ${id}` });
-  const from = previewText(picked.device ? deviceLabel(picked.device) : `number ${picked.id}`);
+  const from = previewText(picked.device ? deviceLabel(picked.device) : `el número ${picked.id}`);
   if (flags.yes !== true) await confirmSend(ctx, { phone, text, deviceId: picked.id, from });
   const client = ctx.client();
 
-  ctx.out.progress(`Sending to ${phone} from ${from}…`);
+  ctx.out.progress(`Enviando a ${phone} desde ${from}…`);
   let answer: unknown;
   try {
     answer = await client.post(routes.sendMessage, { body: { device_id: picked.id, phone, text } });
@@ -80,7 +82,7 @@ export async function send(ctx: Context, phoneArg: string, words: string[], flag
   const contactId = message?.contact_id;
   if (!message || messageId === undefined || messageId === null || contactId === undefined || contactId === null) {
     ctx.out.result({ device_id: picked.id, phone, message, outcome: 'not_watched' }, () =>
-      `Sent to ${phone}, but the API did not return the message id: its status cannot be watched.`,
+      `Enviado a ${phone}, pero la API no devolvió el id del mensaje: no se puede seguir su estado.`,
     );
     return;
   }
@@ -107,7 +109,7 @@ export async function send(ctx: Context, phoneArg: string, words: string[], flag
       }
       status = next;
       statuses.push({ status, seconds: elapsed() });
-      ctx.out.progress(`  ${shown(status).padEnd(10)} after ${elapsed()} s`);
+      ctx.out.progress(`  ${shown(status).padEnd(10)} a los ${elapsed()} s`);
       delay = FIRST_POLL_MS;
     }
   } catch (error) {
@@ -117,10 +119,10 @@ export async function send(ctx: Context, phoneArg: string, words: string[], flag
   if (status === 'failed') {
     const failure = isRecord(message.error) ? message.error : {};
     const why = [failure.title, failure.reason ?? failure.code].filter((v) => v !== null && v !== undefined && v !== '').map(String);
-    throw new CliError(`The message failed${why.length ? `: ${why.join(' · ')}` : '.'}`, {
+    throw new CliError(`El mensaje falló${why.length ? `: ${why.join(' · ')}` : '.'}`, {
       exitCode: ExitCode.API,
       code: 'message_failed',
-      hint: `Message ${String(messageId)} to ${phone} (contact ${String(contactId)}).`,
+      hint: `Mensaje ${String(messageId)} a ${phone} (contacto ${String(contactId)}).`,
       details: { ...ids, status, error: message.error ?? null, statuses },
     });
   }
@@ -128,16 +130,16 @@ export async function send(ctx: Context, phoneArg: string, words: string[], flag
   const outcome = status === 'read' ? 'read' : status === null ? 'unknown' : timeout === 0 ? 'not_watched' : 'timeout';
   const where = `GET /api/v1/contacts/${String(contactId)}/messages/${String(messageId)}`;
   ctx.out.result({ device_id: picked.id, phone, message, statuses, outcome }, () => {
-    const head = `Message ${String(messageId)} to ${phone}`;
-    if (outcome === 'read') return `${head}: read ${elapsed()} s after sending.`;
+    const head = `Mensaje ${String(messageId)} a ${phone}`;
+    if (outcome === 'read') return `${head}: leído ${elapsed()} s después de enviarlo.`;
     if (outcome === 'unknown') {
-      return [`${head}: the provider did not confirm or reject the send. It may have arrived, and its status will not change.`];
+      return [`${head}: el proveedor no confirmó ni rechazó el envío. Puede que haya llegado, y su estado ya no va a cambiar.`];
     }
-    if (outcome === 'not_watched') return [`${head}: ${shown(status)} (not watched: --timeout 0).`, `Its status: ${where}`];
+    if (outcome === 'not_watched') return [`${head}: ${shown(status)} (sin seguimiento: --timeout 0).`, `Su estado: ${where}`];
     return [
-      `${head}: ${shown(status)} after ${timeout} s; stopped watching (--timeout).`,
-      ...(status === 'delivered' ? ['If the recipient turned read receipts off, it stays delivered.'] : []),
-      `Its status keeps changing in Funnelchat: ${where}, or the message.status_changed webhook.`,
+      `${head}: ${shown(status)} a los ${timeout} s; se dejó de seguir (--timeout).`,
+      ...(status === 'delivered' ? ['Si el destinatario desactivó las confirmaciones de lectura, se queda en entregado.'] : []),
+      `Su estado sigue cambiando en Funnelchat: ${where}, o el webhook message.status_changed.`,
     ];
   });
 }
@@ -145,16 +147,16 @@ export async function send(ctx: Context, phoneArg: string, words: string[], flag
 /** Asks before the send: in a terminal, to type yes; without one (a script, an agent), it needs --yes. */
 async function confirmSend(ctx: Context, send: { phone: string; text: string; deviceId: string; from: string }): Promise<void> {
   if (!ctx.io.stdin.isTTY) {
-    throw new CliError(`Sending to ${send.phone} from ${send.from} cannot be taken back: it needs a confirmation, and there is no terminal to give it.`, {
+    throw new CliError(`Enviar a ${send.phone} desde ${send.from} no se puede deshacer: necesita una confirmación, y no hay terminal para darla.`, {
       exitCode: ExitCode.USAGE,
       code: 'confirmation_required',
-      hint: 'Nothing was sent. If you are sure, run the same command with --yes before the phone and message.',
+      hint: 'No se envió nada. Si estás seguro, ejecuta el mismo comando con --yes antes del teléfono y el mensaje.',
       details: { device_id: send.deviceId, phone: send.phone },
     });
   }
-  const question = `Send to ${send.phone} from ${send.from}: ${previewText(send.text)}\nIt goes out by WhatsApp and cannot be taken back. Type "yes" to go ahead: `;
+  const question = `Enviar a ${send.phone} desde ${send.from}: ${previewText(send.text)}\nSale por WhatsApp y no se puede deshacer. Escribe "sí" para continuar: `;
   if (!isYes(await promptLine(ctx.io.stdin, ctx.io.stderr, question, ctx.io.signal))) {
-    throw new CliError('Not confirmed: nothing was sent.', { exitCode: ExitCode.USAGE, code: 'not_confirmed' });
+    throw new CliError('No se confirmó: no se envió nada.', { exitCode: ExitCode.USAGE, code: 'not_confirmed' });
   }
 }
 
@@ -172,13 +174,13 @@ function explainSendError(error: unknown): unknown {
     error.hint = [line, error.hint].filter(Boolean).join('\n');
   };
   if (error.status === 403 && (error.apiCode === undefined || error.apiCode === 'permission_denied')) {
-    add('Sending needs conversations:send; to a phone that is not a contact yet it also needs conversations:write, because the send creates the contact.');
+    add('Enviar necesita conversations:send; a un teléfono que todavía no es un contacto también necesita conversations:write, porque el envío crea el contacto.');
   } else if (error.status === 404 && error.apiCode !== 'route_not_found') {
-    add('Nothing was sent. The phone may be a contact of another workspace of your account, or --device not one of your numbers.');
+    add('No se envió nada. Puede que el teléfono sea un contacto de otro workspace de tu cuenta, o que --device no sea uno de tus números.');
   } else if (error.status === 429 && error.apiCode === 'rate_limited') {
-    add('Nothing was sent: the number is sending too fast (per second, or per minute to the same contact).');
+    add('No se envió nada: el número está enviando demasiado rápido (por segundo, o por minuto al mismo contacto).');
   } else if (error.status === 422 && error.fieldErrors) {
-    add('Nothing was sent.');
+    add('No se envió nada.');
   }
   return error;
 }
@@ -187,10 +189,10 @@ function explainSendError(error: unknown): unknown {
 function alreadySent(error: unknown, ids: { message_id: unknown; contact_id: unknown }, status: string | null): CliError {
   const cliError =
     error instanceof InterruptedError
-      ? new CliError(`Stopped watching the message (Ctrl+C); its last status was ${shown(status)}.`, { exitCode: ExitCode.INTERRUPTED, code: 'interrupted' })
+      ? new CliError(`Se dejó de seguir el mensaje (Ctrl+C); su último estado fue ${shown(status)}.`, { exitCode: ExitCode.INTERRUPTED, code: 'interrupted' })
       : toCliError(error);
-  if (error instanceof ApiError && error.status === 403) cliError.hint = [cliError.hint, 'Watching the status needs conversations:read.'].filter(Boolean).join('\n');
-  const sent = `The message was sent (id ${String(ids.message_id)}, contact ${String(ids.contact_id)}): do not send it again. Its status: GET /api/v1/contacts/${String(ids.contact_id)}/messages/${String(ids.message_id)}`;
+  if (error instanceof ApiError && error.status === 403) cliError.hint = [cliError.hint, 'Seguir el estado necesita conversations:read.'].filter(Boolean).join('\n');
+  const sent = `El mensaje se envió (id ${String(ids.message_id)}, contacto ${String(ids.contact_id)}): no lo vuelvas a enviar. Su estado: GET /api/v1/contacts/${String(ids.contact_id)}/messages/${String(ids.message_id)}`;
   cliError.hint = [cliError.hint, sent].filter(Boolean).join('\n');
   Object.assign(cliError.details, ids, { last_status: status });
   return cliError;

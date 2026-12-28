@@ -32,32 +32,32 @@ export async function groupsList(ctx: Context, flags: GroupsFlags): Promise<void
   for await (const group of ctx.client().all<Record<string, unknown>>(routes.deviceGroups, { path: { device: picked.id }, query: { pageSize: PAGE_SIZE } })) {
     groups.push(group);
   }
-  const from = picked.device ? deviceLabel(picked.device) : `number ${picked.id}`;
+  const label = picked.device ? deviceLabel(picked.device) : null;
   const device = flags.device !== undefined ? ` --device ${picked.id}` : '';
   ctx.out.result({ device_id: picked.id, groups }, () =>
     groups.length === 0
-      ? `${from} is in no WhatsApp group (the list is reused for up to a minute: a group just created can take that long to show).`
+      ? `${label ?? `El número ${picked.id}`} no está en ningún grupo de WhatsApp (la lista se reutiliza hasta por un minuto: un grupo recién creado puede tardar eso en aparecer).`
       : [
           ...table(
-            ['uid', 'name', 'followed'],
-            groups.map((g) => [text(g.uid), text(g.name), text(g.device_id) ? 'yes' : 'no']),
+            ['uid', 'nombre', 'seguido'],
+            groups.map((g) => [text(g.uid), text(g.name), text(g.device_id) ? 'sí' : 'no']),
           ),
           '',
-          `Groups of ${from}, as WhatsApp has them (reused for up to a minute). Follow one with: funnelchat groups follow <uid>${device}`,
+          `Grupos ${label ? `de ${label}` : `del número ${picked.id}`}, como los tiene WhatsApp (se reutilizan hasta por un minuto). Sigue uno con: funnelchat groups follow <uid>${device}`,
         ],
   );
 }
 
 export async function groupsFollow(ctx: Context, group: string, flags: GroupsFlags): Promise<void> {
   const uid = group.trim();
-  if (uid === '') throw usageError('The group needs its uid, as `funnelchat groups` shows it.');
+  if (uid === '') throw usageError('El grupo necesita su uid, como lo muestra `funnelchat groups`.');
   const picked = await pickDevice(ctx, flags.device, { qrOnly: true, retry: (id) => `funnelchat groups follow ${uid} --device ${id}` });
   const body = await ctx.client().post(routes.groupImport, { path: { group: uid }, body: { device_id: picked.id } });
   const data = isRecord(body) && isRecord(body.data) ? body.data : isRecord(body) ? body : {};
   const name = text(data.name) ? `"${text(data.name)}" (${text(data.uid) ?? uid})` : (text(data.uid) ?? uid);
-  if (data.is_admin === false) ctx.out.warn('the number is not an admin of this group: it cannot send messages to it or manage it.');
+  if (data.is_admin === false) ctx.out.warn('el número no es administrador de este grupo: no puede enviarle mensajes ni gestionarlo.');
   ctx.out.result({ device_id: picked.id, group: data }, () => [
-    data.imported === false ? `Already following ${name}: it was in your account.` : `Following ${name}.`,
-    'Who joins and who leaves arrives as the group_participant.joined and group_participant.left webhook events.',
+    data.imported === false ? `Ya sigues ${name}: estaba en tu cuenta.` : `Ahora sigues ${name}.`,
+    'Quién entra y quién sale llega como los eventos de webhook group_participant.joined y group_participant.left.',
   ]);
 }

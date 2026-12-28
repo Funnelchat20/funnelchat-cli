@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.9.0
+
+- **La CLI habla español** (Funnelchat#6243). Errores, pistas, la ayuda de todos los comandos y de
+  `funnelchat api <función> --help`, las confirmaciones, el avance, las tablas, las notas del manifiesto y el
+  README estaban en inglés y se mezclaban en la misma pantalla con el `message` de la API y los textos de la spec,
+  que están en español. Ahora todo sale en español, también lo que escribe la librería de comandos: «Uso:»,
+  «Opciones:», «Comandos:» y sus errores de uso (`error: la opción '--x' no existe`).
+- **No cambia:** los códigos de salida, los `code`, los nombres de los comandos, las opciones, las variables de
+  entorno ni las llaves y valores de `--json` (los estados como `queued` o `read`, `outcome`, `connection`…).
+  Cambian solo los textos para personas: `message` y `hint` de un error y `notes` del manifiesto. **Un script que
+  leía el texto en inglés tiene que decidir por el código de salida y por `code`**, como ya decía el README.
+- **La confirmación** pide escribir `sí`. También acepta `si`, `s`, y `yes` e `y` como antes; cualquier otra
+  respuesta, o ninguna, no envía nada. Sin terminal y sin `--yes` sigue sin enviarse nada (`confirmation_required`).
+- En la salida para personas los números se escriben como en español (`21.450`) y los estados de `send` en palabras
+  (en cola, enviado, entregado, leído); con `--json`, igual que antes.
+
 ## 0.8.0
 
 - **A WhatsApp message asks first** (Funnelchat#6242). `funnelchat send` and the 9 functions of `funnelchat api`

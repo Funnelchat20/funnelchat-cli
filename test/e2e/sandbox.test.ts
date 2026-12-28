@@ -242,7 +242,7 @@ describe.skipIf(!SANDBOX_URL && !SANDBOX_DIR)('end to end against funnelchat-san
     // At 1 call per second, the export of the contacts with their tags and fields takes well over 3 s.
     const first = await run(['contacts', 'export', '-o', 'out'], 3_000);
     expect(first.code, first.stderr).toBe(130);
-    expect(first.stderr).not.toContain('Unexpected error');
+    expect(first.stderr).not.toContain('Error inesperado');
     expect(first.stderr).toContain('--resume');
     const resumed = await run(['--rate', '10', 'contacts', 'export', '-o', 'out', '--resume']);
     expect(resumed.code, resumed.stderr).toBe(0);

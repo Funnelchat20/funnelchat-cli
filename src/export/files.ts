@@ -37,10 +37,10 @@ export interface FileEntry {
 }
 
 export function outputExists(path: string): CliError {
-  return new CliError(`${path} already exists: the CLI never overwrites a file.`, {
+  return new CliError(`${path} ya existe: la CLI nunca sobrescribe un archivo.`, {
     exitCode: ExitCode.EXISTS,
     code: 'output_exists',
-    hint: 'Choose another folder with --output-dir, or move that file.',
+    hint: 'Elige otra carpeta con --output-dir, o mueve ese archivo.',
     details: { path },
   });
 }
@@ -169,7 +169,7 @@ export class PartFile {
       if (existsSync(partPath)) throw outputExists(finalPath);
       const size = statSync(finalPath).size;
       if (size !== position.offset) {
-        throw inconsistent(`${basename(finalPath)} is ${size} bytes and the saved state says ${position.offset}`);
+        throw inconsistent(`${basename(finalPath)} tiene ${size} bytes y el estado guardado dice ${position.offset}`);
       }
       return { path: basename(finalPath), rows: position.rows, bytes: size, sha256: sha256File(finalPath) };
     }
@@ -181,7 +181,7 @@ export class PartFile {
     const size = fstatSync(fd).size;
     if (size < position.offset) {
       closeSync(fd);
-      throw inconsistent(`${basename(partPath)} is ${size} bytes and the saved state says ${position.offset}`);
+      throw inconsistent(`${basename(partPath)} tiene ${size} bytes y el estado guardado dice ${position.offset}`);
     }
     if (size > position.offset) ftruncateSync(fd, position.offset);
     return new PartFile(finalPath, fd, position);
@@ -228,15 +228,15 @@ export class PartFile {
   }
 
   private get fd(): number {
-    if (this.#fd === null) throw new Error(`${this.partPath} is already closed.`);
+    if (this.#fd === null) throw new Error(`${this.partPath} ya está cerrado.`);
     return this.#fd;
   }
 }
 
 function inconsistent(detail: string): CliError {
-  return new CliError(`Cannot resume: the state of the export does not match the files (${detail}).`, {
+  return new CliError(`No se puede reanudar: el estado de la exportación no coincide con los archivos (${detail}).`, {
     exitCode: ExitCode.USAGE,
     code: 'resume_inconsistent',
-    hint: 'Start the export again in another folder.',
+    hint: 'Empieza la exportación de nuevo en otra carpeta.',
   });
 }
