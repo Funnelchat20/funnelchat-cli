@@ -301,7 +301,7 @@ async function confirm(
  * 0.9.0, «yes» and «y». Nothing else, and never an empty answer.
  */
 export function isYes(answer: string): boolean {
-  return ['sí', 'si', 's', 'yes', 'y'].includes(answer.trim().toLowerCase());
+  return ['sí', 'si', 's', 'yes', 'y'].includes(answer.normalize('NFC').trim().toLowerCase());
 }
 
 function capitalize(text: string): string {

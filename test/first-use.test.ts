@@ -148,7 +148,7 @@ describe('first use', () => {
     }
     expect(posts()).toEqual([]);
 
-    const answers = ['sí\n', 'si\n', 'S\n', 'yes\n', ' Y \n'];
+    const answers = ['sí\n', 'si\n', 'S\n', 'SÍ\n', 's\u00ed\n'.normalize('NFD'), 'yes\n', ' Y \n'];
     for (const answer of answers) {
       const confirmed = await cli(['send', '5491122334455', 'Hola', '--timeout', '0'], { fetch, cwd: tempDir(), tty: true, stdin: answer });
       expect(confirmed.code, `${JSON.stringify(answer)}: ${confirmed.stderr}`).toBe(0);
